@@ -1,0 +1,84 @@
+{
+  "name": "Recordatorio Mantenimiento KM",
+  "nodes": [
+    {
+      "parameters": { "rule": { "interval": [{ "field": "weeks", "week": 1 }] } },
+      "id": "trigger-cron",
+      "name": "Cada lunes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://192.168.65.254:8000/api/v1/auth/login",
+        "sendBody": true, "specifyBody": "json",
+        "jsonBody": "{\n  \"username\": \"admin\",\n  \"password\": \"admin123\"\n}",
+        "options": {}
+      },
+      "id": "login",
+      "name": "Login API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://192.168.65.254:8000/api/v1/vehiculos/",
+        "sendHeaders": true,
+        "headerParameters": { "parameters": [{ "name": "Authorization", "value": "=Bearer {{ $('Login API').item.json.data.access_token }}" }] },
+        "options": {}
+      },
+      "id": "get-vehiculos",
+      "name": "Obtener Vehículos",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [700, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "conditions": [{ "id": "cond", "leftValue": "={{ $json.data.filter(v => v.necesita_servicio).length }}", "rightValue": "0", "operator": { "type": "number", "operation": "gt" } }],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check",
+      "name": "¿Próximos?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [920, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const vehiculos = $input.first().json.data.filter(v => v.necesita_servicio);\n\nconst lineas = vehiculos.map(v => `- **${v.marca} ${v.modelo}** (${v.patente}): ${v.kilometraje?.toLocaleString() || '?'} km`).join('\\n');\n\nconst mensaje = `## 🔧 Mantenimiento Próximo\\n\\n**${vehiculos.length} vehículos necesitan servicio pronto:**\\n\\n${lineas}\\n\\n*Notificar a los clientes para agendar cita de mantenimiento.*`;\n\nreturn [{ json: { content: mensaje } }];"
+      },
+      "id": "build-message",
+      "name": "Construir Mensaje",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1140, 200]
+    },
+    {
+      "parameters": {},
+      "id": "no-needed",
+      "name": "Al Día",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [1140, 400]
+    }
+  ],
+  "connections": {
+    "Cada lunes": { "main": [[{ "node": "Login API", "type": "main", "index": 0 }]] },
+    "Login API": { "main": [[{ "node": "Obtener Vehículos", "type": "main", "index": 0 }]] },
+    "Obtener Vehículos": { "main": [[{ "node": "¿Próximos?", "type": "main", "index": 0 }]] },
+    "¿Próximos?": { "main": [[{ "node": "Construir Mensaje", "type": "main", "index": 0 }], [{ "node": "Al Día", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "versionId": "1",
+  "meta": { "instanceId": "pit-stop-ia-local" }
+}

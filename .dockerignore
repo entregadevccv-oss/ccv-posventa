@@ -1,0 +1,44 @@
+# WHY: sin esto, `COPY . .` en el Dockerfile mete datos de dev (BD SQLite,
+# uploads, .git) y artefactos pesados (node_modules, __pycache__) dentro de
+# la imagen de producción.
+
+.git/
+.github/
+
+# Datos y archivos locales de dev — nunca deben llegar a la imagen
+*.db
+*.db-journal
+uploads/
+static/
+scratchpad/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+
+# Node / frontend (el stage de build corre npm ci propio, no reutiliza esto)
+frontend/node_modules/
+node_modules/
+frontend/dist/
+
+# Entorno y secretos
+.env
+.env.*
+!.env.example
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Docs pesadas, no hacen falta dentro del contenedor
+docs/
+n8n/

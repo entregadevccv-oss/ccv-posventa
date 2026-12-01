@@ -1,0 +1,113 @@
+{
+  "name": "Recordatorio Autorización Pendiente",
+  "nodes": [
+    {
+      "parameters": { "rule": { "interval": [{ "field": "hours", "hour": 10 }] } },
+      "id": "trigger-cron",
+      "name": "Cada día 10am",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://192.168.65.254:8000/api/v1/auth/login",
+        "sendBody": true, "specifyBody": "json",
+        "jsonBody": "{\n  \"username\": \"admin\",\n  \"password\": \"admin123\"\n}",
+        "options": {}
+      },
+      "id": "login",
+      "name": "Login API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://192.168.65.254:8000/api/v1/ordenes/",
+        "sendQuery": true,
+        "queryParameters": { "parameters": [{ "name": "estado", "value": "pendiente_autorizacion" }] },
+        "sendHeaders": true,
+        "headerParameters": { "parameters": [{ "name": "Authorization", "value": "=Bearer {{ $('Login API').item.json.data.access_token }}" }] },
+        "options": {}
+      },
+      "id": "get-ordenes",
+      "name": "Obtener Pendientes",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [700, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "conditions": [{ "id": "cond", "leftValue": "={{ $json.data.length }}", "rightValue": "0", "operator": { "type": "number", "operation": "gt" } }],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check",
+      "name": "¿Pendientes?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [920, 300]
+    },
+    {
+      "parameters": {
+        "field": "data",
+        "options": {}
+      },
+      "id": "split",
+      "name": "Separar",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [1140, 200]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=http://192.168.65.254:8000/api/v1/clientes/{{ $json.cliente_id }}",
+        "sendHeaders": true,
+        "headerParameters": { "parameters": [{ "name": "Authorization", "value": "=Bearer {{ $('Login API').item.json.data.access_token }}" }] },
+        "options": {}
+      },
+      "id": "get-cliente",
+      "name": "Obtener Cliente",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1360, 200]
+    },
+    {
+      "parameters": {
+        "jsCode": "const orden = $items('Separar')[0].json;\nconst cliente = $items('Obtener Cliente')[0].json.data;\n\nconst mensaje = `## 🔔 Recordatorio de Autorización\\n\\n**Orden**: ${orden.numero_orden}\\n**Cliente**: ${cliente.razon_social}\\n**Total pendiente de aprobación**: $${parseFloat(orden.total_general).toLocaleString()}\\n\\nContactar al cliente para obtener autorización y continuar con el servicio.`;\n\nreturn [{ json: { content: mensaje } }];"
+      },
+      "id": "build-message",
+      "name": "Construir Recordatorio",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1580, 200]
+    },
+    {
+      "parameters": {},
+      "id": "no-pendientes",
+      "name": "Sin Pendientes",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [1140, 400]
+    }
+  ],
+  "connections": {
+    "Cada día 10am": { "main": [[{ "node": "Login API", "type": "main", "index": 0 }]] },
+    "Login API": { "main": [[{ "node": "Obtener Pendientes", "type": "main", "index": 0 }]] },
+    "Obtener Pendientes": { "main": [[{ "node": "¿Pendientes?", "type": "main", "index": 0 }]] },
+    "¿Pendientes?": { "main": [[{ "node": "Separar", "type": "main", "index": 0 }], [{ "node": "Sin Pendientes", "type": "main", "index": 0 }]] },
+    "Separar": { "main": [[{ "node": "Obtener Cliente", "type": "main", "index": 0 }]] },
+    "Obtener Cliente": { "main": [[{ "node": "Construir Recordatorio", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "versionId": "1",
+  "meta": { "instanceId": "pit-stop-ia-local" }
+}

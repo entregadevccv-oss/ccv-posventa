@@ -1,0 +1,75 @@
+{
+  "name": "Reporte Diario",
+  "nodes": [
+    {
+      "parameters": { "rule": { "interval": [{ "field": "hours", "hour": 20 }] } },
+      "id": "trigger-cron",
+      "name": "Cada día 8pm",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://192.168.65.254:8000/api/v1/auth/login",
+        "sendBody": true, "specifyBody": "json",
+        "jsonBody": "{\n  \"username\": \"admin\",\n  \"password\": \"admin123\"\n}",
+        "options": {}
+      },
+      "id": "login",
+      "name": "Login API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://192.168.65.254:8000/api/v1/ordenes/",
+        "sendHeaders": true,
+        "headerParameters": { "parameters": [{ "name": "Authorization", "value": "=Bearer {{ $('Login API').item.json.data.access_token }}" }] },
+        "options": {}
+      },
+      "id": "get-ordenes",
+      "name": "Obtener Órdenes",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [700, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://192.168.65.254:8000/api/v1/citas/",
+        "sendHeaders": true,
+        "headerParameters": { "parameters": [{ "name": "Authorization", "value": "=Bearer {{ $('Login API').item.json.data.access_token }}" }] },
+        "options": {}
+      },
+      "id": "get-citas",
+      "name": "Obtener Citas",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [920, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const ordenes = $items('Obtener Órdenes')[0].json.data;\nconst citas = $items('Obtener Citas')[0].json.data;\n\nconst completadas = ordenes.filter(o => o.estado === 'completada').length;\nconst enProceso = ordenes.filter(o => o.estado === 'en_proceso').length;\nconst abiertas = ordenes.filter(o => o.estado === 'abierta').length;\nconst ingresos = ordenes.reduce((sum, o) => sum + (parseFloat(o.total_general) || 0), 0);\nconst citasCount = citas.filter(c => c.estado !== 'cancelada').length;\n\nconst hoy = new Date().toLocaleDateString('es-CO', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });\nconst mensaje = `## Reporte Diario\\n### ${hoy}\\n\\n**Ordenes de Trabajo**\\n- En proceso: ${enProceso}\\n- Completadas: ${completadas}\\n- Abiertas: ${abiertas}\\n- Ingresos estimados: $${ingresos.toLocaleString()}\\n\\n**Citas**\\n- Programadas: ${citasCount}\\n\\n---\\n*Reporte generado automaticamente por Pit Stop IA*`;\n\nreturn [{ json: { content: mensaje } }];"
+      },
+      "id": "build-report",
+      "name": "Construir Reporte",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1140, 300]
+    }
+  ],
+  "connections": {
+    "Cada día 8pm": { "main": [[{ "node": "Login API", "type": "main", "index": 0 }]] },
+    "Login API": { "main": [[{ "node": "Obtener Órdenes", "type": "main", "index": 0 }]] },
+    "Obtener Órdenes": { "main": [[{ "node": "Obtener Citas", "type": "main", "index": 0 }]] },
+    "Obtener Citas": { "main": [[{ "node": "Construir Reporte", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "versionId": "2",
+  "meta": { "instanceId": "pit-stop-ia-local" }
+}

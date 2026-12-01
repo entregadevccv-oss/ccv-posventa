@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block titulo %}CONSTANCIA DE REPARACION{% endblock %}
+
+{% block contenido %}
+<table>
+  <tr><td colspan="4" class="titulo-seccion">INFORMACION DEL CLIENTE</td></tr>
+  <tr>
+    <td style="width:40%"><span class="label">NOMBRE</span><br><span class="valor">{{ orden.cliente.razon_social }}</span></td>
+    <td style="width:20%"><span class="label">C.C. / NIT</span><br><span class="valor">{{ orden.cliente.numero_identificacion or '' }}</span></td>
+    <td style="width:20%"><span class="label">TEL</span><br><span class="valor">{{ orden.cliente.telefono or '' }}</span></td>
+    <td style="width:20%"><span class="label">EMAIL</span><br><span class="valor">{{ orden.cliente.email or '' }}</span></td>
+  </tr>
+  <tr>
+    <td colspan="4"><span class="label">DIRECCION</span><br><span class="valor">{{ orden.cliente.direccion or '' }}</span></td>
+  </tr>
+</table>
+
+<table style="margin-top: 6px;">
+  <tr><td colspan="4" class="titulo-seccion">INFORMACION DEL VEHICULO</td></tr>
+  <tr>
+    <td style="width:25%"><span class="label">PLACA</span><br><span class="valor">{{ orden.vehiculo.patente }}</span></td>
+    <td style="width:25%"><span class="label">VIN / SERIE</span><br><span class="valor">{{ orden.vehiculo.vin or '' }}</span></td>
+    <td style="width:25%"><span class="label">MOTOR</span><br><span class="valor">{{ orden.vehiculo.motor or '' }}</span></td>
+    <td style="width:25%"><span class="label">COLOR</span><br><span class="valor">{{ orden.vehiculo.color.nombre if orden.vehiculo.color else '' }}</span></td>
+  </tr>
+  <tr>
+    <td><span class="label">MARCA</span><br><span class="valor">{{ orden.vehiculo.marca.nombre if orden.vehiculo.marca else '' }}</span></td>
+    <td colspan="2"><span class="label">LINEA / MODELO</span><br><span class="valor">{{ orden.vehiculo.linea.nombre if orden.vehiculo.linea else '' }}</span></td>
+    <td><span class="label">AÑO MODELO</span><br><span class="valor">{{ orden.vehiculo.año or '' }}</span></td>
+  </tr>
+</table>
+
+<table style="margin-top: 6px;">
+  <tr><td colspan="3" class="titulo-seccion">FECHAS DE INGRESO Y SALIDA</td></tr>
+  <tr>
+    <td style="width:33%"><span class="label">FECHA INGRESO TALLER</span><br><span class="valor">{{ orden.created_at.strftime('%d/%m/%Y') if orden.created_at else '—' }}</span> · KM {{ orden.kilometraje_ingreso or '—' }}</td>
+    <td style="width:33%"><span class="label">FINALIZACION DE REPARACION</span><br><span class="valor">{{ orden.fecha_completada.strftime('%d/%m/%Y %H:%M') if orden.fecha_completada else '—' }}</span></td>
+    <td style="width:34%"><span class="label">FECHA SALIDA TALLER</span><br><span class="valor">{{ orden.fecha_entrega.strftime('%d/%m/%Y') if orden.fecha_entrega else '—' }}</span> · KM {{ orden.kilometraje_salida or '—' }}</td>
+  </tr>
+</table>
+
+{% if constancia.persona_autorizada_retiro %}
+<table style="margin-top: 6px;">
+  <tr><td colspan="2" class="titulo-seccion">AUTORIZACION DE ENTREGA DE VEHICULO A TERCERO</td></tr>
+  <tr>
+    <td style="width:50%"><span class="label">PERSONA AUTORIZADA A RETIRAR EL VEHICULO</span><br><span class="valor">{{ constancia.persona_autorizada_retiro }}</span></td>
+    <td style="width:50%"><span class="label">TELEFONO</span><br><span class="valor">{{ constancia.telefono_autorizada_retiro or '—' }}</span></td>
+  </tr>
+  <tr><td colspan="2"><span class="label">DIRECCION</span><br><span class="valor">{{ constancia.direccion_autorizada_retiro or '—' }}</span></td></tr>
+  <tr><td colspan="2" class="texto-legal">La autorización debe ser un documento firmado por el propietario.</td></tr>
+</table>
+{% endif %}
+
+<table style="margin-top: 6px;">
+  <tr><td class="titulo-seccion">OPERACIONES AUTORIZADAS POR EL CLIENTE</td></tr>
+  {% for op in operaciones_autorizadas %}
+  <tr><td>{{ op }}</td></tr>
+  {% else %}
+  <tr><td>Ninguna</td></tr>
+  {% endfor %}
+</table>
+
+{% if operaciones_no_autorizadas %}
+<table style="margin-top: 6px;">
+  <tr><td class="titulo-seccion">OPERACIONES NO AUTORIZADAS POR EL CLIENTE</td></tr>
+  {% for op in operaciones_no_autorizadas %}
+  <tr><td>{{ op }}</td></tr>
+  {% endfor %}
+</table>
+{% endif %}
+
+<table style="margin-top: 6px;">
+  <tr>
+    <td style="width:60%" class="titulo-seccion">REPUESTOS AUTORIZADOS POR EL CLIENTE</td>
+    <td style="width:40%" class="titulo-seccion">ENTREGA DE REPUESTOS</td>
+  </tr>
+  <tr>
+    <td>
+      {% for p in repuestos_autorizados %}{{ p }}<br>{% else %}Ninguno{% endfor %}
+    </td>
+    <td>{{ 'SI' if constancia.entrega_repuestos is sameas true else ('NO' if constancia.entrega_repuestos is sameas false else '—') }}</td>
+  </tr>
+</table>
+
+{% if repuestos_no_autorizados %}
+<table style="margin-top: 6px;">
+  <tr><td class="titulo-seccion">REPUESTOS NO AUTORIZADOS POR EL CLIENTE</td></tr>
+  {% for p in repuestos_no_autorizados %}
+  <tr><td>{{ p }}</td></tr>
+  {% endfor %}
+</table>
+{% endif %}
+
+<table style="margin-top: 6px;">
+  <tr><td colspan="3" class="titulo-seccion">INSPECCIONES — CUMPLIMIENTO DE REVISIONES PERIODICAS PREVENTIVAS</td></tr>
+  <tr>
+    <td style="width:33%"><span class="label">INSPECCION 5.000 KM</span><br><span class="valor">{{ 'SI' if constancia.inspeccion_5000 is sameas true else ('NO' if constancia.inspeccion_5000 is sameas false else '—') }}</span></td>
+    <td style="width:33%"><span class="label">INSPECCION 10.000 KM</span><br><span class="valor">{{ 'SI' if constancia.inspeccion_10000 is sameas true else ('NO' if constancia.inspeccion_10000 is sameas false else '—') }}</span></td>
+    <td style="width:34%"><span class="label">INSPECCION 15.000 KM</span><br><span class="valor">{{ 'SI' if constancia.inspeccion_15000 is sameas true else ('NO' if constancia.inspeccion_15000 is sameas false else '—') }}</span></td>
+  </tr>
+</table>
+
+<table style="margin-top: 6px;">
+  <tr><td class="texto-legal">
+    Acepto haber recibido a mi entera satisfacción el vehículo, al cual se le han realizado todas
+    las reparaciones solicitadas y autorizadas por mí, he recibido las recomendaciones de manejo
+    necesarias y las explicaciones necesarias de la reparación.
+  </td></tr>
+</table>
+
+<table style="margin-top: 10px;">
+  <tr>
+    <td style="width:34%" class="firma-bloque">
+      {% if firma_cliente %}<img class="firma-imagen" src="{{ firma_cliente }}">{% endif %}
+      <div class="firma-linea"></div>
+      FIRMA CLIENTE
+    </td>
+    <td style="width:33%" class="firma-bloque">
+      {% if firma_asesor %}<img class="firma-imagen" src="{{ firma_asesor }}">{% endif %}
+      <div class="firma-linea"></div>
+      FIRMA ASESOR DE SERVICIO
+    </td>
+    <td style="width:33%" class="firma-bloque">
+      {% if firma_jefe_taller %}<img class="firma-imagen" src="{{ firma_jefe_taller }}">{% endif %}
+      <div class="firma-linea"></div>
+      FIRMA JEFE DE TALLER
+    </td>
+  </tr>
+</table>
+{% endblock %}

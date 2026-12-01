@@ -1,0 +1,84 @@
+{
+  "name": "Stock Reorden",
+  "nodes": [
+    {
+      "parameters": { "rule": { "interval": [{ "field": "hours", "hour": 8 }] } },
+      "id": "trigger-cron",
+      "name": "Cada día 8am",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://192.168.65.254:8000/api/v1/auth/login",
+        "sendBody": true, "specifyBody": "json",
+        "jsonBody": "{\n  \"username\": \"admin\",\n  \"password\": \"admin123\"\n}",
+        "options": {}
+      },
+      "id": "login",
+      "name": "Login API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://192.168.65.254:8000/api/v1/productos/",
+        "sendHeaders": true,
+        "headerParameters": { "parameters": [{ "name": "Authorization", "value": "=Bearer {{ $('Login API').item.json.data.access_token }}" }] },
+        "options": {}
+      },
+      "id": "get-productos",
+      "name": "Obtener Productos",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [700, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "conditions": [{ "id": "cond", "leftValue": "={{ $json.data.filter(p => p.necesita_reabastecimiento).length }}", "rightValue": "0", "operator": { "type": "number", "operation": "gt" } }],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check",
+      "name": "¿Reordenar?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [920, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const criticos = $input.first().json.data.filter(p => p.necesita_reabastecimiento);\n\nconst lineas = criticos.map(p => `- **${p.descripcion}** (${p.marca}): stock ${p.stock_actual} | ${p.categoria}`).join('\\n');\n\nconst mensaje = `## 📦 Orden de Reabastecimiento\\n\\n**${criticos.length} productos necesitan reorden inmediato:**\\n\\n${lineas}\\n\\n*Sugerencia: contactar proveedores correspondientes.*`;\n\nreturn [{ json: { content: mensaje } }];"
+      },
+      "id": "build-message",
+      "name": "Construir Orden",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1140, 200]
+    },
+    {
+      "parameters": {},
+      "id": "stock-ok",
+      "name": "Stock OK",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [1140, 400]
+    }
+  ],
+  "connections": {
+    "Cada día 8am": { "main": [[{ "node": "Login API", "type": "main", "index": 0 }]] },
+    "Login API": { "main": [[{ "node": "Obtener Productos", "type": "main", "index": 0 }]] },
+    "Obtener Productos": { "main": [[{ "node": "¿Reordenar?", "type": "main", "index": 0 }]] },
+    "¿Reordenar?": { "main": [[{ "node": "Construir Orden", "type": "main", "index": 0 }], [{ "node": "Stock OK", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "versionId": "1",
+  "meta": { "instanceId": "pit-stop-ia-local" }
+}

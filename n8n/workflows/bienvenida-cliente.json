@@ -1,0 +1,62 @@
+{
+  "name": "Bienvenida Nuevo Cliente",
+  "nodes": [
+    {
+      "parameters": { "httpMethod": "POST", "path": "cliente-creado", "options": {} },
+      "id": "trigger-webhook",
+      "name": "Webhook Cliente",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [250, 300],
+      "webhookId": "cliente-creado"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://192.168.65.254:8000/api/v1/auth/login",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"username\": \"admin\",\n  \"password\": \"admin123\"\n}",
+        "options": {}
+      },
+      "id": "login",
+      "name": "Login API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=http://192.168.65.254:8000/api/v1/clientes/{{ $('Webhook Cliente').item.json.body.cliente_id }}",
+        "sendHeaders": true,
+        "headerParameters": { "parameters": [{ "name": "Authorization", "value": "=Bearer {{ $('Login API').item.json.data.access_token }}" }] },
+        "options": {}
+      },
+      "id": "get-cliente",
+      "name": "Obtener Cliente",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [700, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cliente = $items('Obtener Cliente')[0].json.data;\n\nconst mensaje = `## 👋 Nuevo Cliente Registrado\\n\\n**Nombre**: ${cliente.razon_social}\\n**Teléfono**: ${cliente.telefono || 'No registrado'}\\n**Email**: ${cliente.email || 'No registrado'}\\n**Documento**: ${cliente.documento_identidad}\\n\\nSe enviará mensaje de bienvenida por WhatsApp.`;\n\nreturn [{ json: { content: mensaje } }];"
+      },
+      "id": "build-message",
+      "name": "Construir Mensaje",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [920, 300]
+    }
+  ],
+  "connections": {
+    "Webhook Cliente": { "main": [[{ "node": "Login API", "type": "main", "index": 0 }]] },
+    "Login API": { "main": [[{ "node": "Obtener Cliente", "type": "main", "index": 0 }]] },
+    "Obtener Cliente": { "main": [[{ "node": "Construir Mensaje", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "versionId": "1",
+  "meta": { "instanceId": "pit-stop-ia-local" }
+}

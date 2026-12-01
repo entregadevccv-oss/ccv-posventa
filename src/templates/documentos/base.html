@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  @page {
+    size: letter;
+    margin: 1.2cm;
+    margin-bottom: 2.4cm;
+    @frame footer_frame {
+      -pdf-frame-content: footer_content;
+      bottom: 0.8cm;
+      margin-left: 1.2cm;
+      margin-right: 1.2cm;
+      height: 1.8cm;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: Helvetica, Arial, sans-serif;
+    font-size: 9pt;
+    color: #000000;
+    background-color: #ffffff;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  td, th {
+    border: 1px solid #000000;
+    padding: 3px 5px;
+    vertical-align: top;
+  }
+  .titulo-formato {
+    text-align: center;
+    font-size: 13pt;
+    font-weight: bold;
+    padding: 6px;
+    border: 1px solid #000000;
+  }
+  .celda-logo {
+    width: 60px;
+    text-align: center;
+    vertical-align: middle;
+    border-bottom: none;
+  }
+  .logo-empresa {
+    max-width: 55px;
+    max-height: 55px;
+  }
+  .celda-empresa {
+    font-size: 8pt;
+    line-height: 1.3;
+  }
+  .celda-empresa .nombre-empresa {
+    font-weight: bold;
+    font-size: 9.5pt;
+  }
+  .celda-orden {
+    text-align: center;
+    vertical-align: middle;
+    font-size: 12pt;
+    font-weight: bold;
+  }
+  .titulo-seccion {
+    text-align: center;
+    font-weight: bold;
+    background-color: #E5E5E5;
+    padding: 3px;
+  }
+  .label {
+    font-size: 7.5pt;
+    color: #333333;
+    font-weight: bold;
+  }
+  .valor {
+    font-size: 9pt;
+  }
+  .firma-bloque {
+    height: 55px;
+    text-align: center;
+  }
+  .firma-imagen {
+    max-height: 45px;
+    max-width: 160px;
+  }
+  .firma-linea {
+    border-top: 1px solid #000000;
+    margin-top: 45px;
+  }
+  .texto-legal {
+    font-size: 6.5pt;
+    line-height: 1.25;
+    color: #222222;
+  }
+  .num-derecha {
+    text-align: right;
+  }
+  #footer_content {
+    text-align: center;
+    font-size: 6.5pt;
+    color: #333333;
+    border-top: 1px solid #999999;
+    padding-top: 3px;
+  }
+  #footer_content .logo-pie {
+    max-width: 18px;
+    max-height: 18px;
+    vertical-align: middle;
+    margin-right: 4px;
+  }
+</style>
+</head>
+<body>
+
+{% set num_logos = (1 if logo_ruta else 0) + (1 if logo_marca_ruta else 0) %}
+<table>
+  <tr>
+    {% if logo_ruta %}
+    <td class="celda-logo">
+      <img class="logo-empresa" src="{{ logo_ruta }}">
+    </td>
+    {% endif %}
+    {% if logo_marca_ruta %}
+    <td class="celda-logo">
+      <img class="logo-empresa" src="{{ logo_marca_ruta }}">
+    </td>
+    {% endif %}
+    <td style="{{ 'width: 45%;' if num_logos == 2 else ('width: 50%;' if num_logos == 1 else 'width: 60%;') }} border-bottom: none;" class="celda-empresa">
+      <div class="nombre-empresa">{{ config.nombre_empresa }}</div>
+      {% if config.nit %}<div>NIT: {{ config.nit }}</div>{% endif %}
+      {% if config.direccion %}<div>{{ config.direccion }}</div>{% endif %}
+      {% if config.telefono %}<div>Tel: {{ config.telefono }}</div>{% endif %}
+    </td>
+    <td style="width: 40%; border-bottom: none;" class="celda-orden">
+      ORDEN No.<br>{{ orden.numero_orden }}
+    </td>
+  </tr>
+  <tr>
+    <td colspan="{{ 2 + num_logos }}" class="titulo-formato">{% block titulo %}{% endblock %}</td>
+  </tr>
+</table>
+
+{% block contenido %}{% endblock %}
+
+<div id="footer_content">
+  {% if logo_ruta %}<img class="logo-pie" src="{{ logo_ruta }}">{% endif %}
+  {% if config.pie_pagina %}{{ config.pie_pagina }} — {% endif %}Página <pdf:pagenumber /> de <pdf:pagecount /> — Generado {{ fecha_generacion }}
+</div>
+
+</body>
+</html>

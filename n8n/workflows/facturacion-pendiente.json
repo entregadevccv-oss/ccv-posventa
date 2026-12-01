@@ -1,0 +1,86 @@
+{
+  "name": "Facturación Pendiente",
+  "nodes": [
+    {
+      "parameters": { "rule": { "interval": [{ "field": "hours", "hour": 8 }] } },
+      "id": "trigger-cron",
+      "name": "Cada día 8am",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://192.168.65.254:8000/api/v1/auth/login",
+        "sendBody": true, "specifyBody": "json",
+        "jsonBody": "{\n  \"username\": \"admin\",\n  \"password\": \"admin123\"\n}",
+        "options": {}
+      },
+      "id": "login",
+      "name": "Login API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://192.168.65.254:8000/api/v1/ordenes/",
+        "sendQuery": true,
+        "queryParameters": { "parameters": [{ "name": "estado", "value": "completada" }] },
+        "sendHeaders": true,
+        "headerParameters": { "parameters": [{ "name": "Authorization", "value": "=Bearer {{ $('Login API').item.json.data.access_token }}" }] },
+        "options": {}
+      },
+      "id": "get-ordenes",
+      "name": "Obtener Completadas",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [700, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "conditions": [{ "id": "cond", "leftValue": "={{ $json.data.length }}", "rightValue": "0", "operator": { "type": "number", "operation": "gt" } }],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check",
+      "name": "¿Pendientes?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [920, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const ordenes = $input.first().json.data;\nconst total = ordenes.reduce((sum, o) => sum + (parseFloat(o.total_general) || 0), 0);\nconst lineas = ordenes.map(o => `- **${o.numero_orden}**: $${parseFloat(o.total_general).toLocaleString()}`).join('\\n');\n\nconst mensaje = `## ⚠️ Facturación Pendiente\\n\\n**${ordenes.length} órdenes completadas sin facturar:**\\n\\n${lineas}\\n\\n**Total pendiente**: $${total.toLocaleString()}`;\n\nreturn [{ json: { content: mensaje } }];"
+      },
+      "id": "build-message",
+      "name": "Construir Mensaje",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1140, 200]
+    },
+    {
+      "parameters": {},
+      "id": "no-pendientes",
+      "name": "Sin Pendientes",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [1140, 400]
+    }
+  ],
+  "connections": {
+    "Cada día 8am": { "main": [[{ "node": "Login API", "type": "main", "index": 0 }]] },
+    "Login API": { "main": [[{ "node": "Obtener Completadas", "type": "main", "index": 0 }]] },
+    "Obtener Completadas": { "main": [[{ "node": "¿Pendientes?", "type": "main", "index": 0 }]] },
+    "¿Pendientes?": { "main": [[{ "node": "Construir Mensaje", "type": "main", "index": 0 }], [{ "node": "Sin Pendientes", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "versionId": "1",
+  "meta": { "instanceId": "pit-stop-ia-local" }
+}

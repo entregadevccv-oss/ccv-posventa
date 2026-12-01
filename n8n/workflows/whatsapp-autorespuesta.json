@@ -1,0 +1,1685 @@
+{
+  "name": "WhatsApp Auto-Respuesta",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "whatsapp-incoming",
+        "options": {}
+      },
+      "id": "trigger-webhook",
+      "name": "Webhook WhatsApp",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        220,
+        600
+      ],
+      "webhookId": "whatsapp-incoming"
+    },
+    {
+      "parameters": {
+        "jsCode": "// WHY: payload real de 360dialog (formato Meta Cloud API), NO el formato\n// plano {mensaje, telefono} que este flujo asumia antes -- ver\n// src/api/webhooks.py::webhook_whatsapp_incoming para el mismo parseo en Python.\nconst body = $items('Webhook WhatsApp')[0].json.body || {};\nconst messages = body?.entry?.[0]?.changes?.[0]?.value?.messages || [];\nconst contacts = body?.entry?.[0]?.changes?.[0]?.value?.contacts || [];\n\nif (messages.length === 0) {\n  return [{ json: { tiene_mensaje: false } }];\n}\n\nconst msg = messages[0];\nconst telefono = msg.from || '';\nconst mensajeTexto = msg.type === 'text' ? (msg.text?.body || '') : '';\nconst nombreContacto = contacts[0]?.profile?.name || '';\n\nreturn [{\n  json: {\n    tiene_mensaje: mensajeTexto.length > 0,\n    telefono,\n    mensaje_texto: mensajeTexto,\n    nombre_contacto: nombreContacto,\n  },\n}];"
+      },
+      "id": "parse-message",
+      "name": "Parsear Mensaje 360dialog",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        600
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-tiene-msg",
+              "leftValue": "={{ $json.tiene_mensaje }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-has-message",
+      "name": "¿Hay Mensaje de Texto?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        660,
+        600
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "ignore-non-text",
+      "name": "Ignorar",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        880,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://192.168.65.254:8000/api/v1/auth/login",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"username\": \"admin\",\n  \"password\": \"admin123\"\n}",
+        "options": {}
+      },
+      "id": "login",
+      "name": "Login API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://192.168.65.254:8000/api/v1/ai/cliente/interpretar",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ mensaje: $('Parsear Mensaje 360dialog').item.json.mensaje_texto, canal: 'whatsapp' }) }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $json.data.access_token }}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "id": "interpretar-ia",
+      "name": "Interpretar Mensaje (IA)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// WHY: centraliza la lectura de la respuesta de /ai/cliente/interpretar\n// (que viene con fullResponse: statusCode + body) en un objeto plano que\n// el resto del flujo puede leer con condiciones simples ({{$json.campo}}).\n// Los campos que alimentan IF nodes se computan como booleanos explicitos\n// aca (no como strings que despues se comparan con '' en el IF) porque\n// fecha_deseada/hora_deseada pueden venir null y la comparacion de tipo\n// 'string notEquals' de n8n puede coercionar null de forma inesperada.\nconst resp = $items('Interpretar Mensaje (IA)')[0].json;\nconst ok = resp.statusCode === 200;\nconst data = ok ? (resp.body?.data || {}) : {};\nconst entidades = data.entidades || {};\nconst intencion = data.intencion || 'general';\n\nconst rutasCita = ['agendar_cita', 'reprogramar_cita', 'cancelar_cita', 'confirmar_cita'];\nconst fechaDeseada = entidades.fecha_deseada || null;\nconst horaDeseada = entidades.hora_deseada || null;\n\nreturn [{\n  json: {\n    ia_disponible: ok,\n    intencion,\n    es_cita: rutasCita.includes(intencion),\n    es_agendar: intencion === 'agendar_cita',\n    es_confirmar: intencion === 'confirmar_cita',\n    es_cancelar: intencion === 'cancelar_cita',\n    es_reprogramar: intencion === 'reprogramar_cita',\n    nombre: entidades.nombre || $items('Parsear Mensaje 360dialog')[0].json.nombre_contacto || 'Cliente WhatsApp',\n    placa: (entidades.placa || '').toString().trim().toUpperCase().replace(/[-\\s]/g, ''),\n    fecha_deseada: fechaDeseada,\n    hora_deseada: horaDeseada,\n    tiene_fecha_hora: !!(fechaDeseada && horaDeseada),\n    servicio_solicitado: entidades.servicio_solicitado || '',\n    respuesta_ia_texto: data.analisis?.content || '',\n    telefono: $items('Parsear Mensaje 360dialog')[0].json.telefono,\n  },\n}];"
+      },
+      "id": "procesar-interpretacion",
+      "name": "Procesar Interpretación",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-ia-ok",
+              "leftValue": "={{ $json.ia_disponible }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-ia-disponible",
+      "name": "¿IA Disponible?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: {\n  telefono: $items('Procesar Interpretación')[0].json.telefono,\n  mensaje: 'Gracias por tu mensaje. En este momento un asesor va a revisar tu solicitud y te va a responder pronto.',\n} }];"
+      },
+      "id": "msg-ia-no-disponible",
+      "name": "Mensaje: IA No Disponible",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        700
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-es-cita",
+              "leftValue": "={{ $json.es_cita }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-es-cita",
+      "name": "¿Es Sobre Citas?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// WHY: cotizacion/consultar_estado/queja/urgencia_critica/general no son\n// parte de esta feature (citas) -- se mantiene el mismo tipo de respuesta\n// canned que ya existia, solo que ahora la decide la IA en vez de keywords.\nconst intencion = $items('Procesar Interpretación')[0].json.intencion;\nconst telefono = $items('Procesar Interpretación')[0].json.telefono;\n\nconst mensajes = {\n  consultar_estado: 'Para consultar el estado de tu vehículo, un asesor va a revisar el sistema y te responde en breve.',\n  cotizacion: '¡Con gusto! Un asesor comercial te va a contactar para darte los precios.',\n  queja: 'Lamentamos el inconveniente. Un asesor humano va a revisar tu caso ahora mismo.',\n  urgencia_critica: 'Entendemos la urgencia. Un asesor te va a contactar de inmediato.',\n  general: 'Gracias por escribirnos. Un asesor va a revisar tu mensaje y te responde pronto.',\n};\n\nreturn [{ json: { telefono, mensaje: mensajes[intencion] || mensajes.general } }];"
+      },
+      "id": "msg-fallback-no-citas",
+      "name": "Mensaje: No Es Cita (canned)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        550
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-agendar",
+              "leftValue": "={{ $('Procesar Interpretación').item.json.es_agendar }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-es-agendar",
+      "name": "¿Ruta = Agendar?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-confirmar",
+              "leftValue": "={{ $('Procesar Interpretación').item.json.es_confirmar }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-es-confirmar",
+      "name": "¿Ruta = Confirmar?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-cancelar",
+              "leftValue": "={{ $('Procesar Interpretación').item.json.es_cancelar }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-es-cancelar",
+      "name": "¿Ruta = Cancelar?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://192.168.65.254:8000/api/v1/clientes/registro-rapido",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ razon_social: $('Procesar Interpretación').item.json.nombre, telefono: $('Procesar Interpretación').item.json.telefono }) }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Login API').item.json.data.access_token }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "registrar-cliente-rapido",
+      "name": "Registrar Cliente Rápido",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2200,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-tiene-placa",
+              "leftValue": "={{ $('Procesar Interpretación').item.json.placa }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-tiene-placa",
+      "name": "¿Tiene Placa?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: {\n  telefono: $items('Procesar Interpretación')[0].json.telefono,\n  mensaje: 'Para agendar tu cita necesito la placa de tu vehículo. ¿Me la compartes? (ej. ABC123)',\n} }];"
+      },
+      "id": "msg-pedir-placa",
+      "name": "Mensaje: Pedir Placa",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://192.168.65.254:8000/api/v1/vehiculos/registro-rapido",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ cliente_id: $('Registrar Cliente Rápido').item.json.data.id, patente: $('Procesar Interpretación').item.json.placa }) }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Login API').item.json.data.access_token }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "registrar-vehiculo-rapido",
+      "name": "Registrar Vehículo Rápido",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2640,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-tiene-fecha",
+              "leftValue": "={{ $('Procesar Interpretación').item.json.tiene_fecha_hora }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-tiene-fecha-hora",
+      "name": "¿Tiene Fecha y Hora?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: {\n  telefono: $items('Procesar Interpretación')[0].json.telefono,\n  mensaje: '¡Perfecto! Ya registré tu vehículo. ¿Qué día y a qué hora te gustaría traerlo? Recuerda que atendemos de lunes a viernes 8:10am-10:40am y 1:00pm-3:00pm, y sábados 8:10am-10:40am.',\n} }];"
+      },
+      "id": "msg-pedir-fecha",
+      "name": "Mensaje: Pedir Fecha",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3080,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://192.168.65.254:8000/api/v1/servicios/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "RECEPCION-WSP"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Login API').item.json.data.access_token }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "buscar-servicio-recepcion",
+      "name": "Buscar Servicio Recepción",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3080,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-servicio-encontrado",
+              "leftValue": "={{ $json.data.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-servicio-encontrado",
+      "name": "¿Servicio Encontrado?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        3300,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// WHY: RECEPCION-WSP es el codigo_servicio que el taller debe configurar\n// en el catalogo (Servicios) para citas originadas por WhatsApp -- ver\n// nota en n8n/README.md. Sin el, no hay como resolver un servicio_id\n// valido para POST /citas/ sin adivinar/mapear texto libre al catalogo.\nreturn [{ json: {\n  telefono: $items('Procesar Interpretación')[0].json.telefono,\n  mensaje: 'Ya tengo tus datos. Un asesor te va a contactar en breve para coordinar los detalles de tu cita.',\n} }];"
+      },
+      "id": "msg-escalar-sin-servicio",
+      "name": "Mensaje: Escalar (sin servicio configurado)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3520,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const p = $items('Procesar Interpretación')[0].json;\nconst fechaHora = `${p.fecha_deseada}T${p.hora_deseada}:00`;\n\nreturn [{ json: {\n  cliente_id: $items('Registrar Cliente Rápido')[0].json.data.id,\n  vehiculo_id: $items('Registrar Vehículo Rápido')[0].json.data.id,\n  servicio_id: $items('Buscar Servicio Recepción')[0].json.data[0].id,\n  fecha_hora: fechaHora,\n  duracion_estimada_horas: 0.5,\n  motivo_consulta: p.servicio_solicitado || 'Solicitud de cita vía WhatsApp',\n} }];"
+      },
+      "id": "construir-payload-cita",
+      "name": "Construir Payload Cita",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3520,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://192.168.65.254:8000/api/v1/citas/",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Login API').item.json.data.access_token }}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "id": "crear-cita",
+      "name": "Crear Cita",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3740,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-cita-creada",
+              "leftValue": "={{ $json.statusCode }}",
+              "rightValue": 201,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-cita-creada",
+      "name": "¿Cita Creada?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        3960,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const p = $items('Procesar Interpretación')[0].json;\nreturn [{ json: {\n  telefono: p.telefono,\n  mensaje: `¡Listo, ${p.nombre.split(' ')[0]}! Tu cita quedó agendada para el ${p.fecha_deseada} a las ${p.hora_deseada}. Te esperamos con tu vehículo placa ${p.placa}. 🚗✅`,\n} }];"
+      },
+      "id": "msg-cita-confirmada",
+      "name": "Mensaje: Cita Agendada OK",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4180,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const p = $items('Procesar Interpretación')[0].json;\nconst body = $items('Crear Cita')[0].json.body || {};\nconst detalle = body.detail || (body.errors && body.errors[0] && body.errors[0].message) || 'ese horario no está disponible';\n\nreturn [{ json: {\n  telefono: p.telefono,\n  mensaje: `No pude agendar tu cita: ${detalle}. ¿Tienes otro día u hora en mente?`,\n} }];"
+      },
+      "id": "msg-cita-error",
+      "name": "Mensaje: Error Al Agendar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4180,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://192.168.65.254:8000/api/v1/clientes/buscar-telefono",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "telefono",
+              "value": "={{ $('Procesar Interpretación').item.json.telefono }}"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Login API').item.json.data.access_token }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "buscar-cliente-telefono",
+      "name": "Buscar Cliente Por Teléfono",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// WHY: /clientes/buscar-telefono devuelve data:null cuando no hay match --\n// se computa un booleano explicito en vez de dejar que el IF evalue 'object\n// notEmpty' directamente sobre un valor que puede ser null (riesgo de error\n// de validacion de tipo con typeValidation: strict).\nconst data = $json.data;\nreturn [{ json: {\n  cliente_encontrado: !!(data && data.id),\n  cliente_id: data?.id || null,\n} }];"
+      },
+      "id": "procesar-cliente-encontrado",
+      "name": "Procesar Cliente Encontrado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        -150
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-cliente-encontrado",
+              "leftValue": "={{ $json.cliente_encontrado }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-cliente-encontrado",
+      "name": "¿Cliente Encontrado?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        -150
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: {\n  telefono: $items('Procesar Interpretación')[0].json.telefono,\n  mensaje: 'No encontramos ningún registro con este número. ¿Ya habías agendado una cita con nosotros antes?',\n} }];"
+      },
+      "id": "msg-cliente-no-encontrado",
+      "name": "Mensaje: Cliente No Encontrado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        -250
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://192.168.65.254:8000/api/v1/citas/",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "cliente_id",
+              "value": "={{ $('Buscar Cliente Por Teléfono').item.json.data.id }}"
+            },
+            {
+              "name": "per_page",
+              "value": "50"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Login API').item.json.data.access_token }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "listar-citas-cliente",
+      "name": "Listar Citas Del Cliente",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2640,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// WHY: heuristica simple -- toma la proxima cita activa (agendada,\n// confirmada o reprogramada) mas cercana en el tiempo como \"la cita\" del\n// cliente. No maneja el caso de multiples citas activas simultaneas\n// (poco comun en este taller); si se necesita, el asesor humano desambigua.\nconst citas = $json.data || [];\nconst activas = citas\n  .filter(c => ['agendada', 'confirmada', 'reprogramada'].includes(c.estado))\n  .sort((a, b) => new Date(a.fecha_hora) - new Date(b.fecha_hora));\n\nconst cita = activas[0] || null;\n\nreturn [{ json: {\n  hay_cita_activa: !!cita,\n  cita_id: cita?.id || null,\n  cita_fecha_hora: cita?.fecha_hora || null,\n} }];"
+      },
+      "id": "resolver-cita-activa",
+      "name": "Resolver Cita Activa",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-hay-cita",
+              "leftValue": "={{ $json.hay_cita_activa }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-hay-cita-activa",
+      "name": "¿Hay Cita Activa?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        3080,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: {\n  telefono: $items('Procesar Interpretación')[0].json.telefono,\n  mensaje: 'No encontramos ninguna cita activa a tu nombre. ¿Quieres agendar una nueva?',\n} }];"
+      },
+      "id": "msg-sin-cita-activa",
+      "name": "Mensaje: Sin Cita Activa",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3300,
+        -250
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://192.168.65.254:8000/api/v1/citas/{{ $('Resolver Cita Activa').item.json.cita_id }}/confirmar",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Login API').item.json.data.access_token }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "confirmar-cita",
+      "name": "Confirmar Cita",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3300,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const fecha = $items('Resolver Cita Activa')[0].json.cita_fecha_hora?.replace('T', ' ').substring(0, 16) || '';\nreturn [{ json: {\n  telefono: $items('Procesar Interpretación')[0].json.telefono,\n  mensaje: `¡Gracias por confirmar! Te esperamos el ${fecha}.`,\n} }];"
+      },
+      "id": "msg-confirmar-ok",
+      "name": "Mensaje: Confirmación OK",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3520,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://192.168.65.254:8000/api/v1/citas/{{ $('Resolver Cita Activa').item.json.cita_id }}/cancelar",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"motivo_cancelacion\": \"Cancelada por el cliente via WhatsApp\",\n  \"cancelada_por\": \"cliente\"\n}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Login API').item.json.data.access_token }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "cancelar-cita",
+      "name": "Cancelar Cita",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3300,
+        -350
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: {\n  telefono: $items('Procesar Interpretación')[0].json.telefono,\n  mensaje: 'Listo, cancelamos tu cita. Escríbenos cuando quieras agendar de nuevo.',\n} }];"
+      },
+      "id": "msg-cancelar-ok",
+      "name": "Mensaje: Cancelación OK",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3520,
+        -350
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-tiene-fecha-repro",
+              "leftValue": "={{ $('Procesar Interpretación').item.json.tiene_fecha_hora }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-tiene-fecha-reprogramar",
+      "name": "¿Tiene Fecha Nueva?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: {\n  telefono: $items('Procesar Interpretación')[0].json.telefono,\n  mensaje: '¿Para qué nuevo día y hora quieres mover tu cita?',\n} }];"
+      },
+      "id": "msg-pedir-fecha-reprogramar",
+      "name": "Mensaje: Pedir Fecha (reprogramar)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        150
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://192.168.65.254:8000/api/v1/citas/{{ $('Resolver Cita Activa').item.json.cita_id }}/reprogramar",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ nueva_fecha_hora: `${$('Procesar Interpretación').item.json.fecha_deseada}T${$('Procesar Interpretación').item.json.hora_deseada}:00`, motivo: 'Reprogramada por el cliente via WhatsApp' }) }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Login API').item.json.data.access_token }}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "id": "reprogramar-cita",
+      "name": "Reprogramar Cita",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2860,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-reprogramada-ok",
+              "leftValue": "={{ $json.statusCode }}",
+              "rightValue": 200,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-reprogramada-ok",
+      "name": "¿Reprogramada OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        3080,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const p = $items('Procesar Interpretación')[0].json;\nreturn [{ json: {\n  telefono: p.telefono,\n  mensaje: `¡Listo! Tu cita quedó movida al ${p.fecha_deseada} a las ${p.hora_deseada}.`,\n} }];"
+      },
+      "id": "msg-reprogramar-ok",
+      "name": "Mensaje: Reprogramación OK",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3300,
+        -150
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const p = $items('Procesar Interpretación')[0].json;\nconst body = $items('Reprogramar Cita')[0].json.body || {};\nconst detalle = body.detail || (body.errors && body.errors[0] && body.errors[0].message) || 'ese horario no está disponible';\n\nreturn [{ json: {\n  telefono: p.telefono,\n  mensaje: `No pude reprogramar tu cita: ${detalle}. ¿Tienes otro día u hora en mente?`,\n} }];"
+      },
+      "id": "msg-reprogramar-error",
+      "name": "Mensaje: Error Al Reprogramar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3300,
+        150
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://192.168.65.254:8000/api/v1/notifications/whatsapp/send",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ phone_number: $json.telefono, message: $json.mensaje }) }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Login API').item.json.data.access_token }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "enviar-whatsapp",
+      "name": "Enviar WhatsApp",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4400,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook WhatsApp": {
+      "main": [
+        [
+          {
+            "node": "Parsear Mensaje 360dialog",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parsear Mensaje 360dialog": {
+      "main": [
+        [
+          {
+            "node": "¿Hay Mensaje de Texto?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Hay Mensaje de Texto?": {
+      "main": [
+        [
+          {
+            "node": "Login API",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ignorar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Login API": {
+      "main": [
+        [
+          {
+            "node": "Interpretar Mensaje (IA)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Interpretar Mensaje (IA)": {
+      "main": [
+        [
+          {
+            "node": "Procesar Interpretación",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Procesar Interpretación": {
+      "main": [
+        [
+          {
+            "node": "¿IA Disponible?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿IA Disponible?": {
+      "main": [
+        [
+          {
+            "node": "¿Es Sobre Citas?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mensaje: IA No Disponible",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Es Sobre Citas?": {
+      "main": [
+        [
+          {
+            "node": "¿Ruta = Agendar?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mensaje: No Es Cita (canned)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Ruta = Agendar?": {
+      "main": [
+        [
+          {
+            "node": "Registrar Cliente Rápido",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "¿Ruta = Confirmar?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar Cliente Rápido": {
+      "main": [
+        [
+          {
+            "node": "¿Tiene Placa?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Tiene Placa?": {
+      "main": [
+        [
+          {
+            "node": "Registrar Vehículo Rápido",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mensaje: Pedir Placa",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar Vehículo Rápido": {
+      "main": [
+        [
+          {
+            "node": "¿Tiene Fecha y Hora?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Tiene Fecha y Hora?": {
+      "main": [
+        [
+          {
+            "node": "Buscar Servicio Recepción",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mensaje: Pedir Fecha",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar Servicio Recepción": {
+      "main": [
+        [
+          {
+            "node": "¿Servicio Encontrado?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Servicio Encontrado?": {
+      "main": [
+        [
+          {
+            "node": "Construir Payload Cita",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mensaje: Escalar (sin servicio configurado)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Construir Payload Cita": {
+      "main": [
+        [
+          {
+            "node": "Crear Cita",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Crear Cita": {
+      "main": [
+        [
+          {
+            "node": "¿Cita Creada?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Cita Creada?": {
+      "main": [
+        [
+          {
+            "node": "Mensaje: Cita Agendada OK",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mensaje: Error Al Agendar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Ruta = Confirmar?": {
+      "main": [
+        [
+          {
+            "node": "Buscar Cliente Por Teléfono",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "¿Ruta = Cancelar?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar Cliente Por Teléfono": {
+      "main": [
+        [
+          {
+            "node": "Procesar Cliente Encontrado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Procesar Cliente Encontrado": {
+      "main": [
+        [
+          {
+            "node": "¿Cliente Encontrado?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Cliente Encontrado?": {
+      "main": [
+        [
+          {
+            "node": "Listar Citas Del Cliente",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mensaje: Cliente No Encontrado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Listar Citas Del Cliente": {
+      "main": [
+        [
+          {
+            "node": "Resolver Cita Activa",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resolver Cita Activa": {
+      "main": [
+        [
+          {
+            "node": "¿Hay Cita Activa?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Hay Cita Activa?": {
+      "main": [
+        [
+          {
+            "node": "Confirmar Cita",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mensaje: Sin Cita Activa",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirmar Cita": {
+      "main": [
+        [
+          {
+            "node": "Mensaje: Confirmación OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Ruta = Cancelar?": {
+      "main": [
+        [
+          {
+            "node": "Cancelar Cita",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "¿Tiene Fecha Nueva?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cancelar Cita": {
+      "main": [
+        [
+          {
+            "node": "Mensaje: Cancelación OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Tiene Fecha Nueva?": {
+      "main": [
+        [
+          {
+            "node": "Reprogramar Cita",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mensaje: Pedir Fecha (reprogramar)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reprogramar Cita": {
+      "main": [
+        [
+          {
+            "node": "¿Reprogramada OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Reprogramada OK?": {
+      "main": [
+        [
+          {
+            "node": "Mensaje: Reprogramación OK",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mensaje: Error Al Reprogramar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mensaje: IA No Disponible": {
+      "main": [
+        [
+          {
+            "node": "Enviar WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mensaje: No Es Cita (canned)": {
+      "main": [
+        [
+          {
+            "node": "Enviar WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mensaje: Pedir Placa": {
+      "main": [
+        [
+          {
+            "node": "Enviar WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mensaje: Pedir Fecha": {
+      "main": [
+        [
+          {
+            "node": "Enviar WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mensaje: Escalar (sin servicio configurado)": {
+      "main": [
+        [
+          {
+            "node": "Enviar WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mensaje: Cita Agendada OK": {
+      "main": [
+        [
+          {
+            "node": "Enviar WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mensaje: Error Al Agendar": {
+      "main": [
+        [
+          {
+            "node": "Enviar WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mensaje: Cliente No Encontrado": {
+      "main": [
+        [
+          {
+            "node": "Enviar WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mensaje: Sin Cita Activa": {
+      "main": [
+        [
+          {
+            "node": "Enviar WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mensaje: Confirmación OK": {
+      "main": [
+        [
+          {
+            "node": "Enviar WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mensaje: Cancelación OK": {
+      "main": [
+        [
+          {
+            "node": "Enviar WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mensaje: Pedir Fecha (reprogramar)": {
+      "main": [
+        [
+          {
+            "node": "Enviar WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mensaje: Reprogramación OK": {
+      "main": [
+        [
+          {
+            "node": "Enviar WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mensaje: Error Al Reprogramar": {
+      "main": [
+        [
+          {
+            "node": "Enviar WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "2",
+  "meta": {
+    "instanceId": "pit-stop-ia-local"
+  }
+}

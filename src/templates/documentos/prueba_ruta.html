@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block titulo %}PRUEBA DE RUTA{% endblock %}
+
+{% block contenido %}
+<table>
+  <tr><td colspan="4" class="titulo-seccion">INFORMACION DEL VEHICULO</td></tr>
+  <tr>
+    <td style="width:15%"><span class="label">PLACA</span><br><span class="valor">{{ orden.vehiculo.patente }}</span></td>
+    <td style="width:35%"><span class="label">VIN / SERIE</span><br><span class="valor">{{ orden.vehiculo.vin or '' }}</span></td>
+    <td style="width:35%"><span class="label">MOTOR</span><br><span class="valor">{{ orden.vehiculo.motor or '' }}</span></td>
+    <td style="width:15%"><span class="label">KM</span><br><span class="valor">{{ orden.vehiculo.kilometraje or '' }}</span></td>
+  </tr>
+  <tr>
+    <td><span class="label">MARCA</span><br><span class="valor">{{ orden.vehiculo.marca.nombre if orden.vehiculo.marca else '' }}</span></td>
+    <td colspan="2"><span class="label">LINEA / MODELO</span><br><span class="valor">{{ orden.vehiculo.linea.nombre if orden.vehiculo.linea else '' }}</span></td>
+    <td><span class="label">AÑO MODELO</span><br><span class="valor">{{ orden.vehiculo.año or '' }}</span></td>
+  </tr>
+</table>
+
+<table style="margin-top: 6px;">
+  <tr><td class="titulo-seccion">SINTOMAS Y OBSERVACIONES DEL CLIENTE</td></tr>
+  {% for s in sintomas %}
+  <tr><td>{{ s.descripcion_problema }}</td></tr>
+  {% else %}
+  <tr><td>&nbsp;</td></tr>
+  {% endfor %}
+</table>
+
+<table style="margin-top: 6px;">
+  <tr><td colspan="4" class="titulo-seccion">CONTROL DE INGRESO Y SALIDA PARA PRUEBA</td></tr>
+  <tr>
+    <td style="width:25%"><span class="label">FECHA / HORA INICIAL</span><br><span class="valor">{{ prueba.fecha_hora_inicial.strftime('%d/%m/%Y %H:%M') if prueba.fecha_hora_inicial else '—' }}</span></td>
+    <td style="width:25%"><span class="label">KM INICIAL</span><br><span class="valor">{{ prueba.km_inicial if prueba.km_inicial is not none else '—' }}</span></td>
+    <td style="width:25%"><span class="label">COMBUSTIBLE INICIAL</span><br><span class="valor">{{ (prueba.combustible_inicial ~ '%') if prueba.combustible_inicial is not none else '—' }}</span></td>
+    <td style="width:25%"><span class="label">TERRENO</span><br><span class="valor">{{ prueba.terreno or '—' }}</span></td>
+  </tr>
+  <tr>
+    <td><span class="label">FECHA / HORA FINAL</span><br><span class="valor">{{ prueba.fecha_hora_final.strftime('%d/%m/%Y %H:%M') if prueba.fecha_hora_final else '—' }}</span></td>
+    <td><span class="label">KM FINAL</span><br><span class="valor">{{ prueba.km_final if prueba.km_final is not none else '—' }}</span></td>
+    <td><span class="label">COMBUSTIBLE FINAL</span><br><span class="valor">{{ (prueba.combustible_final ~ '%') if prueba.combustible_final is not none else '—' }}</span></td>
+    <td><span class="label">REALIZADO POR</span><br><span class="valor">{{ prueba.realizado_por or '—' }}</span></td>
+  </tr>
+  <tr>
+    <td colspan="2"><span class="label">PRUEBA EN PRESENCIA DEL CLIENTE</span><br><span class="valor">{{ 'SI' if prueba.en_presencia_cliente is sameas true else ('NO' if prueba.en_presencia_cliente is sameas false else '—') }}</span></td>
+    <td colspan="2"><span class="label">NOMBRE ACOMPAÑANTE</span><br><span class="valor">{{ prueba.nombre_acompanante or '—' }}</span></td>
+  </tr>
+</table>
+
+<table style="margin-top: 6px;">
+  <tr><td class="titulo-seccion">OBSERVACIONES DE LA PRUEBA (PERSONAL TECNICO)</td></tr>
+  <tr><td style="min-height: 60px;">{{ prueba.observaciones or '' }}</td></tr>
+</table>
+{% endblock %}

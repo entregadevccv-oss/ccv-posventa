@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block titulo %}PRESUPUESTO Y AUTORIZACION DE REPARACION{% endblock %}
+
+{% block contenido %}
+<table>
+  <tr><td colspan="4" class="titulo-seccion">INFORMACION DEL CLIENTE</td></tr>
+  <tr>
+    <td style="width:40%"><span class="label">NOMBRE</span><br><span class="valor">{{ orden.cliente.razon_social }}</span></td>
+    <td style="width:20%"><span class="label">C.C. / NIT</span><br><span class="valor">{{ orden.cliente.numero_identificacion or '' }}</span></td>
+    <td style="width:20%"><span class="label">TEL</span><br><span class="valor">{{ orden.cliente.telefono or '' }}</span></td>
+    <td style="width:20%"><span class="label">FECHA COTIZACION</span><br><span class="valor">{{ orden.updated_at.strftime('%d/%m/%Y') if orden.updated_at else '' }}</span></td>
+  </tr>
+  <tr>
+    <td colspan="4"><span class="label">DIRECCION</span><br><span class="valor">{{ orden.cliente.direccion or '' }}</span></td>
+  </tr>
+</table>
+
+<table style="margin-top: 6px;">
+  <tr><td colspan="4" class="titulo-seccion">INFORMACION DEL VEHICULO</td></tr>
+  <tr>
+    <td style="width:15%"><span class="label">PLACA</span><br><span class="valor">{{ orden.vehiculo.patente }}</span></td>
+    <td style="width:35%"><span class="label">VIN / SERIE</span><br><span class="valor">{{ orden.vehiculo.vin or '' }}</span></td>
+    <td style="width:35%"><span class="label">MOTOR</span><br><span class="valor">{{ orden.vehiculo.motor or '' }}</span></td>
+    <td style="width:15%"><span class="label">KM</span><br><span class="valor">{{ orden.vehiculo.kilometraje or '' }}</span></td>
+  </tr>
+  <tr>
+    <td><span class="label">MARCA</span><br><span class="valor">{{ orden.vehiculo.marca.nombre if orden.vehiculo.marca else '' }}</span></td>
+    <td colspan="2"><span class="label">LINEA / MODELO</span><br><span class="valor">{{ orden.vehiculo.linea.nombre if orden.vehiculo.linea else '' }}</span></td>
+    <td><span class="label">AÑO MODELO</span><br><span class="valor">{{ orden.vehiculo.año or '' }}</span></td>
+  </tr>
+</table>
+
+<table style="margin-top: 6px;">
+  <tr>
+    <td style="width:70%" class="titulo-seccion">OPERACIONES DE MANO DE OBRA</td>
+    <td style="width:30%" class="titulo-seccion">VALOR</td>
+  </tr>
+  {% for m in orden.mano_obra_cotizada %}
+  <tr><td>{{ m.descripcion or 'Mano de obra' }}</td><td class="num-derecha">${{ '{:,.0f}'.format(m.valor_final_aplicado) }}</td></tr>
+  {% endfor %}
+  {% for s in orden.servicios %}
+  <tr><td>{{ s.servicio.nombre }} x{{ s.cantidad }}</td><td class="num-derecha">${{ '{:,.0f}'.format(s.subtotal) }}</td></tr>
+  {% endfor %}
+  {% if not orden.mano_obra_cotizada and not orden.servicios %}
+  <tr><td colspan="2">Sin mano de obra cotizada</td></tr>
+  {% endif %}
+</table>
+
+<table style="margin-top: 6px;">
+  <tr>
+    <td style="width:50%" class="titulo-seccion">REPUESTOS</td>
+    <td style="width:15%" class="titulo-seccion">CANT</td>
+    <td style="width:35%" class="titulo-seccion">VALOR</td>
+  </tr>
+  {% for p in orden.productos %}
+  <tr>
+    <td>{{ p.producto.descripcion }}</td>
+    <td>{{ p.cantidad }}</td>
+    <td class="num-derecha">${{ '{:,.0f}'.format(p.subtotal) }}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="3">Sin repuestos cotizados</td></tr>
+  {% endfor %}
+</table>
+
+<table style="margin-top: 6px;">
+  <tr>
+    <td style="width:25%"><span class="label">MANO DE OBRA</span><br><span class="valor">${{ '{:,.0f}'.format(orden.total_mano_obra) }}</span></td>
+    <td style="width:25%"><span class="label">REPUESTOS</span><br><span class="valor">${{ '{:,.0f}'.format(orden.total_repuestos) }}</span></td>
+    <td style="width:25%"><span class="label">IVA</span><br><span class="valor">${{ '{:,.0f}'.format(orden.total_impuestos) }}</span></td>
+    <td style="width:25%"><span class="label">TOTAL</span><br><span class="valor"><b>${{ '{:,.0f}'.format(orden.total_general) }}</b></span></td>
+  </tr>
+</table>
+
+<table style="margin-top: 6px;">
+  <tr><td class="texto-legal">
+    Entiendo que el presupuesto realizado es aproximado y autorizo las reparaciones necesarias
+    listadas en este formato, además de su respectiva facturación y cobro a mi nombre, para lo
+    cual firmo este documento.
+  </td></tr>
+</table>
+
+<table style="margin-top: 10px;">
+  <tr>
+    <td style="width:50%" class="firma-bloque">
+      {% if firma_asesor %}<img class="firma-imagen" src="{{ firma_asesor }}">{% endif %}
+      <div class="firma-linea"></div>
+      FIRMA ASESOR DE SERVICIO
+    </td>
+    <td style="width:50%" class="firma-bloque">
+      {% if firma_cliente %}<img class="firma-imagen" src="{{ firma_cliente }}">{% endif %}
+      <div class="firma-linea"></div>
+      FIRMA CLIENTE
+    </td>
+  </tr>
+</table>
+{% endblock %}

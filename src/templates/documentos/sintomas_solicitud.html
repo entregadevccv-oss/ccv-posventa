@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block titulo %}SINTOMAS Y SOLICITUDES DE REPARACION{% endblock %}
+
+{% block contenido %}
+<table>
+  <tr><td colspan="4" class="titulo-seccion">INFORMACION DEL VEHICULO</td></tr>
+  <tr>
+    <td style="width:15%"><span class="label">PLACA</span><br><span class="valor">{{ orden.vehiculo.patente }}</span></td>
+    <td style="width:35%"><span class="label">VIN / SERIE</span><br><span class="valor">{{ orden.vehiculo.vin or '' }}</span></td>
+    <td style="width:35%"><span class="label">MOTOR</span><br><span class="valor">{{ orden.vehiculo.motor or '' }}</span></td>
+    <td style="width:15%"><span class="label">KM</span><br><span class="valor">{{ orden.vehiculo.kilometraje or '' }}</span></td>
+  </tr>
+  <tr>
+    <td><span class="label">MARCA</span><br><span class="valor">{{ orden.vehiculo.marca.nombre if orden.vehiculo.marca else '' }}</span></td>
+    <td colspan="2"><span class="label">LINEA / MODELO</span><br><span class="valor">{{ orden.vehiculo.linea.nombre if orden.vehiculo.linea else '' }}</span></td>
+    <td><span class="label">AÑO MODELO</span><br><span class="valor">{{ orden.vehiculo.año or '' }}</span></td>
+  </tr>
+  <tr>
+    <td colspan="4"><span class="label">TECNICO ASIGNADO</span><br><span class="valor">{{ orden.tecnico_asignado.nombre_completo if orden.tecnico_asignado else 'Sin asignar' }}</span></td>
+  </tr>
+</table>
+
+<table style="margin-top: 6px;">
+  <tr><td class="titulo-seccion">OPERACIONES REQUERIDAS Y SOLICITADAS POR EL CLIENTE</td></tr>
+  {% for op in operaciones_solicitadas %}
+  <tr><td>{{ op.descripcion_problema }}</td></tr>
+  {% else %}
+  <tr><td>&nbsp;</td></tr>
+  {% endfor %}
+</table>
+
+{% if sintomas_reportados %}
+<table style="margin-top: 6px;">
+  <tr><td class="titulo-seccion">SINTOMAS REPORTADOS</td></tr>
+  {% for s in sintomas_reportados %}
+  <tr><td>{{ s.descripcion_problema }}</td></tr>
+  {% endfor %}
+</table>
+{% endif %}
+
+<table style="margin-top: 6px;">
+  <tr><td colspan="4" class="titulo-seccion">HOJA DE SEGUIMIENTO Y CONTROL</td></tr>
+  <tr>
+    <td style="width:55%"><span class="label">OPERACIONES</span></td>
+    <td style="width:15%"><span class="label">TEC</span></td>
+    <td style="width:15%"><span class="label">HORAS</span></td>
+    <td style="width:15%"><span class="label">OK</span></td>
+  </tr>
+  {% for _ in range(8) %}
+  <tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+  {% endfor %}
+</table>
+
+<table style="margin-top: 10px;">
+  <tr>
+    <td style="width:50%" class="firma-bloque">
+      {% if firma_asesor %}<img class="firma-imagen" src="{{ firma_asesor }}">{% endif %}
+      <div class="firma-linea"></div>
+      FIRMA ASESOR DE SERVICIO
+    </td>
+    <td style="width:50%" class="firma-bloque">
+      {% if firma_jefe_taller %}<img class="firma-imagen" src="{{ firma_jefe_taller }}">{% endif %}
+      <div class="firma-linea"></div>
+      FIRMA JEFE DE TALLER
+    </td>
+  </tr>
+</table>
+{% endblock %}

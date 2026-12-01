@@ -1,0 +1,18 @@
+productos
+Línea de Producto	Tipo de Producto	UNIDADES de Medida	Descripción del Producto	Codigo Proveedor	Compra	Venta	Afecto a Impuesto	Almacenable	Control de Stock	Stock Mínimo	Stock Máximo	% Impuesto	Stock 	COSTO PROMEDIO	LISTA DE PRECIO PUBLICO
+
+clientes
+"Código
+Cliente"	"Identificacion Tributaria
+(R.U.T / R.U.C / N.I.T)"	"Documento Identidad
+(C.I / D.N.I / C.C)"	Razón Social / Descripcion del Cliente	Dirección	"Ubicación
+(Comuna / Distrito)"	Teléfono	Fax	E-Mail	Contacto	Pagina Web
+
+proveedores
+"Código 
+Proveedor"	"Identificacion Tributaria
+(R.U.T / R.U.C / N.I.T)"	"Documento Identidad
+(C.I / D.N.I / C.C)"	Razón Social	Dirección	"Ubicación
+(Distrito / Comuna)"	Teléfono	Fax	Contacto	"Tipo 
+Proveedor"
+

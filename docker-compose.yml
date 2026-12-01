@@ -1,0 +1,90 @@
+version: "3.9"
+
+# WHY: docker-compose para desarrollo local con PostgreSQL real.
+#      Refleja el mismo stack que correrá en Hostinger en producción.
+#
+# WHY (ecosistema CCV): esta base de datos (`ccv_ecosystem_db`) es compartida
+# por TODOS los módulos del ecosistema (Taller, Ventas, y a futuro
+# Marketing/Administrativo/Calidad) — un schema de Postgres por módulo, no
+# una base de datos por módulo (ver docker/init-ecosystem-schemas.sql y
+# src/core/database.py::TALLER_SCHEMA). Si estás desarrollando el repo
+# hermano gestor_ventasccv (Ventas) en paralelo, apunta su
+# DATABASE_URL/DATABASE_URL_SYNC a este mismo Postgres
+# (postgresql+asyncpg://pitstop:pitstop_dev@localhost:5432/ccv_ecosystem_db)
+# en vez de su SQLite propio — necesario para probar el puente de Cliente
+# (FK cruzada ventas.tarjetas.cliente_id -> taller.clientes.id).
+
+services:
+
+  # ── Base de datos ──────────────────────────────────────────────────
+  db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: pitstop
+      POSTGRES_PASSWORD: pitstop_dev
+      POSTGRES_DB: ccv_ecosystem_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      # WHY: solo corre en la PRIMERA inicialización del volumen — si ya
+      # tenías este compose corriendo antes de este cambio, borra el volumen
+      # (docker compose down -v) para que se re-ejecute y cree los schemas.
+      - ./docker/init-ecosystem-schemas.sql:/docker-entrypoint-initdb.d/init-ecosystem-schemas.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pitstop"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── API Backend ────────────────────────────────────────────────────
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ENV: dev
+      LOG_LEVEL: DEBUG
+      DATABASE_URL: postgresql+asyncpg://pitstop:pitstop_dev@db:5432/ccv_ecosystem_db
+      DATABASE_URL_SYNC: postgresql://pitstop:pitstop_dev@db:5432/ccv_ecosystem_db
+      SECRET_KEY: dev-secret-key-cambiar-en-produccion
+      ACCESS_TOKEN_EXPIRE_MINUTES: "60"
+      PROJECT_NAME: Pit Stop IA
+      ALLOWED_ORIGINS: '["http://localhost:3000","http://localhost:5173"]'
+      # Las API keys se configuran en .env local, no aquí
+    ports:
+      - "8000:8000"
+    volumes:
+      # WHY: Mount código fuente para hot-reload en desarrollo
+      - .:/app
+    command: ["python", "-m", "uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # ── n8n (Orquestación local) ───────────────────────────────────────
+  n8n:
+    image: n8nio/n8n:latest
+    depends_on:
+      - api
+    environment:
+      N8N_BASIC_AUTH_ACTIVE: "true"
+      N8N_BASIC_AUTH_USER: admin
+      N8N_BASIC_AUTH_PASSWORD: admin123
+      N8N_HOST: localhost
+      N8N_PORT: "5678"
+      N8N_PROTOCOL: http
+      WEBHOOK_URL: http://localhost:5678
+    ports:
+      - "5678:5678"
+    volumes:
+      - n8n_data:/home/node/.n8n
+
+volumes:
+  postgres_data:
+  n8n_data:

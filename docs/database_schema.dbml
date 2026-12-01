@@ -1,0 +1,827 @@
+// Pit Stop IA — esquema completo de base de datos (DBML)
+// Generado automáticamente desde src/models/ (SQLAlchemy metadata)
+// Tablas: 58
+// Para regenerar: python -m scripts.export_schema_dbml
+// Importar en https://drawdb.app (File -> Import -> DBML)
+
+Table aseguradoras {
+  nombre varchar(150) [not null, unique, note: 'Nombre de la aseguradora']
+  nit varchar(50) [note: 'NIT de la aseguradora (opcional)']
+  tiene_convenio boolean [not null, note: 'Si el taller tiene convenio vigente con esta aseguradora']
+  activo boolean [not null, note: 'Soft-delete — administrado desde Parametrización']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table catalogo_tempario {
+  codigo_operacion varchar(20) [not null, unique, note: 'Código único de la operación en el tempario']
+  nombre_operacion varchar(255) [not null, note: 'Nombre de la operación de mano de obra']
+  categoria varchar(100) [note: 'Categoría de la operación (mecanica, electrica, latoneria, etc.)']
+  valor_estandar numeric(10, 2) [not null, note: 'Valor estándar sugerido de la operación']
+  tiempo_estandar_horas numeric(4, 2) [note: 'Tiempo estándar sugerido en horas']
+  activo boolean [not null, note: 'Operación activa y disponible para cotizar']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+  deleted_at datetime
+}
+
+Table categorias_producto {
+  nombre varchar(100) [not null, unique]
+  activo boolean [not null]
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table clases_vehiculo {
+  nombre varchar(50) [not null, unique, note: 'Clase de vehículo (ej. Automóvil, Camioneta)']
+  activo boolean [not null, note: 'Soft-delete — administrado desde Parametrización']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table colores {
+  nombre varchar(50) [not null, unique, note: 'Nombre del color (ej. Blanco, Gris)']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table combustibles {
+  nombre varchar(50) [not null, unique, note: 'Tipo de combustible (ej. Gasolina, Diésel)']
+  activo boolean [not null, note: 'Soft-delete — administrado desde Parametrización']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table configuracion_documentos {
+  nombre_empresa varchar(200) [not null, note: 'Nombre de la empresa impreso en el encabezado de cada formato']
+  nit varchar(50)
+  direccion varchar(200)
+  telefono varchar(30)
+  pie_pagina text [note: 'Texto libre repetido en el pie de página de cada hoja (además de número de página y fecha, automáticos)']
+  logo_ruta varchar(500) [note: 'Ruta relativa dentro de UPLOAD_DIR al logo (mismo patrón de disco que VehiculoFoto/DocumentoFirma)']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table configuracion_precios {
+  tarifa_hora_mecanica numeric(12, 2) [not null, note: 'Tarifa/hora para CatalogoItem.categoria_mo=\'mecanica\' (y default de items sin categoria)']
+  tarifa_hora_latoneria_y_pintura numeric(12, 2) [not null, note: 'Tarifa/hora para CatalogoItem.categoria_mo=\'latoneria_y_pintura\'']
+  tarifa_hora_electrica numeric(12, 2) [not null, note: 'Tarifa/hora para CatalogoItem.categoria_mo=\'electrica\'']
+  iva_pct numeric(5, 4) [not null, note: 'IVA_PCT global (19% Colombia)']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table departamentos {
+  nombre varchar(100) [not null, unique, note: 'Nombre del departamento']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table lineas_producto {
+  nombre varchar(100) [not null, unique]
+  activo boolean [not null]
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table marcas {
+  nombre varchar(100) [not null, unique, note: 'Nombre de la marca (ej. Toyota, Mazda)']
+  es_propia boolean [not null, note: 'Marca oficial que la empresa representa — habilita logo propio en los 7 formatos PDF (multimarcas)']
+  logo_ruta varchar(500) [note: 'Ruta relativa dentro de UPLOAD_DIR al logo de la marca (mismo patrón que ConfiguracionDocumentos.logo_ruta); solo tiene efecto si es_propia=True']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table marcas_producto {
+  nombre varchar(100) [not null, unique]
+  activo boolean [not null]
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table paquetes_servicio {
+  nombre varchar(150) [not null]
+  codigo varchar(30) [not null, unique, note: 'SKU interno autogenerado (PKG-0001), editable']
+  descripcion text
+  version integer [not null]
+  estado varchar(20) [not null, note: 'borrador | activo | archivado']
+  margen_pct numeric(5, 2) [not null, note: 'Palanca opcional; PRECIO VENTA de la BD ya es precio final (§10)']
+  descuento_pct numeric(5, 2) [not null, note: 'Descuento global, aplicado sobre subtotal antes de IVA']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+  deleted_at datetime
+}
+
+Table proveedores {
+  codigo_proveedor varchar(20) [not null, unique, note: 'Código único del proveedor']
+  identificacion_tributaria varchar(50) [note: 'RUT, RUC o NIT según país']
+  documento_identidad varchar(50) [note: 'Cédula, DNI o documento de identidad']
+  razon_social varchar(255) [not null, note: 'Razón social del proveedor']
+  direccion text [note: 'Dirección completa del proveedor']
+  ubicacion varchar(100) [note: 'Distrito, comuna o ciudad']
+  telefono varchar(20) [note: 'Teléfono principal']
+  fax varchar(20) [note: 'Número de fax']
+  contacto varchar(255) [note: 'Persona de contacto']
+  tipo_proveedor varchar(50) [not null, note: 'Tipo de proveedor (repuestos, servicios, ambos)']
+  email varchar(255) [note: 'Email del proveedor']
+  sitio_web varchar(255) [note: 'Sitio web del proveedor']
+  condiciones_pago varchar(255) [note: 'Condiciones de pago acordadas']
+  calificacion integer [note: 'Calificación del proveedor (1-5)']
+  notas text [note: 'Notas adicionales sobre el proveedor']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+  deleted_at datetime
+}
+
+Table seniority {
+  nombre varchar(50) [not null, unique, note: 'Nombre del nivel de seniority (ej. junior, senior, master)']
+  porcentaje_comision numeric(5, 2) [not null, note: '% de comisión asociado a este nivel de seniority']
+  activo boolean [not null, note: 'Nivel disponible para asignar a empleados']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table servicios {
+  codigo_servicio varchar(20) [not null, unique, note: 'Código único del servicio']
+  nombre varchar(255) [not null, note: 'Nombre del servicio']
+  descripcion text [not null, note: 'Descripción detallada del servicio']
+  categoria varchar(100) [not null, note: 'Categoría del servicio (mantenimiento, reparación, diagnóstico, etc.)']
+  subcategoria varchar(100) [note: 'Subcategoría específica del servicio']
+  precio_mano_obra numeric(10, 2) [not null, note: 'Precio de mano de obra del servicio']
+  precio_por_hora boolean [not null, note: 'Si se cobra por hora o precio fijo']
+  tiempo_estimado_horas numeric(4, 2) [not null, note: 'Tiempo estimado del servicio en horas']
+  tiempo_minimo_horas numeric(4, 2) [note: 'Tiempo mínimo a cobrar']
+  nivel_complejidad varchar(20) [not null, note: 'Nivel de complejidad (bajo, medio, alto, especializado)']
+  especialidad_requerida varchar(100) [note: 'Especialidad técnica requerida']
+  herramientas_especiales text [note: 'Herramientas especiales requeridas']
+  activo boolean [not null, note: 'Servicio activo y disponible']
+  requiere_cita boolean [not null, note: 'Si requiere programar cita previa']
+  disponible_walk_in boolean [not null, note: 'Disponible para clientes sin cita']
+  es_mantenimiento_preventivo boolean [not null, note: 'Es parte del mantenimiento preventivo']
+  intervalo_km integer [note: 'Intervalo en kilómetros para mantenimiento']
+  intervalo_meses integer [note: 'Intervalo en meses para mantenimiento']
+  garantia_dias integer [note: 'Días de garantía del servicio']
+  garantia_km integer [note: 'Kilómetros de garantía del servicio']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+  deleted_at datetime
+}
+
+Table terceros {
+  nombre varchar(255) [not null, note: 'Nombre completo del tercero']
+  documento_identidad varchar(50) [note: 'Documento de identidad del tercero (opcional)']
+  telefono varchar(20) [note: 'Teléfono de contacto del tercero (opcional)']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table tipos_carroceria {
+  nombre varchar(50) [not null, unique, note: 'Tipo de carrocería (ej. Sedán, SUV)']
+  activo boolean [not null, note: 'Soft-delete — administrado desde Parametrización']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table tipos_identificacion {
+  codigo varchar(10) [not null, unique, note: 'Código estable: CC | CE | NIT']
+  nombre varchar(100) [not null, note: 'Nombre visible: Cédula de Ciudadanía | Cédula de Extranjería | NIT']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table tipos_persona {
+  codigo varchar(20) [not null, unique, note: 'Código estable: natural | juridica']
+  nombre varchar(50) [not null, note: 'Nombre visible: Persona Natural | Persona Jurídica']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table tipos_producto {
+  nombre varchar(100) [not null, unique]
+  activo boolean [not null]
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table tipos_relacion {
+  codigo varchar(30) [not null, unique, note: 'Código estable: conductor | asegurado | tercero_afectado']
+  nombre varchar(100) [not null, note: 'Nombre visible del tipo de relación']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table transmisiones {
+  nombre varchar(50) [not null, unique, note: 'Tipo de transmisión (ej. Manual, Automática)']
+  activo boolean [not null, note: 'Soft-delete — administrado desde Parametrización']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table unidades_medida {
+  nombre varchar(20) [not null, unique]
+  activo boolean [not null]
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table usuarios {
+  username varchar(50) [not null, unique, note: 'Nombre de usuario único para login']
+  email varchar(255) [not null, unique, note: 'Email único del usuario']
+  hashed_password varchar(255) [not null, note: 'Password hasheado con bcrypt']
+  nombre_completo varchar(255) [not null, note: 'Nombre completo del usuario']
+  is_active boolean [not null, note: 'Usuario activo en el sistema']
+  is_admin boolean [not null, note: 'Usuario con permisos de administrador']
+  front360_id varchar(36) [unique, note: 'sub del usuario de front360 — NULL si es un usuario local']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+  deleted_at datetime
+}
+
+Table vehiculo_modelos_paquete {
+  nombre varchar(150) [not null, note: 'Ej. "REXTON G4 DIESEL", "TIVOLI Y XLV"']
+  motor varchar(50)
+  combustible varchar(10) [note: 'GSL | DSL']
+  litros_aceite_default numeric(4, 1) [note: 'Default de litros de aceite para este modelo (varía 5-9L en la fuente)']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+  deleted_at datetime
+}
+
+Table ciudades {
+  nombre varchar(100) [not null, note: 'Nombre de la ciudad']
+  departamento_id uuid [not null, note: 'Departamento al que pertenece la ciudad']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table empleados {
+  usuario_id uuid [unique, note: 'Usuario del sistema asociado (opcional)']
+  codigo_empleado varchar(20) [not null, unique, note: 'Código único del empleado']
+  cedula varchar(50) [not null, unique, note: 'Documento de identidad']
+  nombre_completo varchar(255) [not null, note: 'Nombre completo del empleado']
+  telefono varchar(20) [note: 'Teléfono del empleado']
+  email varchar(255) [note: 'Email del empleado']
+  direccion text [note: 'Dirección del empleado']
+  cargo varchar(100) [not null, note: 'Cargo del empleado (técnico, mecánico, jefe taller, etc.)']
+  especialidades text [note: 'Especialidades del empleado (motor, frenos, transmisión, etc.)']
+  nivel_experiencia varchar(20) [note: 'Nivel de experiencia (junior, senior, master) — legado, ver seniority_id']
+  seniority_id uuid [note: 'Nivel de seniority parametrizado (define % de comisión)']
+  fecha_ingreso date [not null, note: 'Fecha de ingreso al taller']
+  salario_base numeric(10, 2) [note: 'Salario base mensual']
+  activo boolean [not null, note: 'Empleado activo en el taller']
+  puede_recibir_ordenes boolean [not null, note: 'Puede recibir órdenes de trabajo asignadas']
+  certificaciones text [note: 'Certificaciones técnicas del empleado']
+  licencia_conducir varchar(50) [note: 'Número de licencia de conducir']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+  deleted_at datetime
+}
+
+Table lineas {
+  nombre varchar(100) [not null, note: 'Nombre de la línea (ej. Corolla, 3, Tracker)']
+  marca_id uuid [not null, note: 'Marca a la que pertenece la línea']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table paquete_modelo_aplicable {
+  paquete_id uuid [pk]
+  vehiculo_modelo_id uuid [pk]
+}
+
+Table peritos {
+  nombre varchar(150) [not null, note: 'Nombre completo del perito']
+  email varchar(150) [not null, note: 'Correo de contacto del perito']
+  telefono varchar(30) [not null, note: 'Número de contacto del perito']
+  aseguradora_id uuid [not null, note: 'Aseguradora a la que pertenece este perito']
+  activo boolean [not null, note: 'Soft-delete — administrado desde Parametrización']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table productos {
+  linea_producto_id uuid [not null, note: 'Línea de producto (ej: aceites, filtros, servicios)']
+  tipo_producto_id uuid [not null, note: 'Tipo específico de producto']
+  descripcion text [not null, note: 'Descripción detallada del producto']
+  codigo_proveedor varchar(50) [note: 'Código del producto según proveedor']
+  unidad_medida_id uuid [not null, note: 'Unidad de medida (ej: litros, unidades, horas)']
+  precio_compra numeric(10, 2) [note: 'Precio de compra al proveedor']
+  precio_venta numeric(10, 2) [not null, note: 'Precio de venta al cliente']
+  lista_precio_publico numeric(10, 2) [note: 'Lista de precio público sugerido']
+  afecto_impuesto boolean [not null, note: 'Si el producto está afecto a impuestos']
+  porcentaje_impuesto numeric(5, 2) [note: 'Porcentaje de impuesto aplicable']
+  almacenable boolean [not null, note: 'Si el producto se almacena físicamente']
+  control_stock boolean [not null, note: 'Si se controla el stock del producto']
+  stock_actual integer [not null, note: 'Stock físico total en bodega']
+  stock_reservado integer [not null, note: 'Reservado logicamente para presupuestos aun no despachados']
+  stock_minimo integer [note: 'Stock mínimo antes de reorder']
+  stock_maximo integer [note: 'Stock máximo recomendado']
+  costo_promedio numeric(10, 2) [note: 'Costo promedio ponderado']
+  tiempo_instalacion_horas numeric(4, 2) [note: 'Tiempo estimado de instalación en horas']
+  categoria_id uuid [note: 'Categoría del producto para organización']
+  marca_id uuid [note: 'Marca del producto']
+  modelo_compatibilidad text [note: 'Modelos de vehículos compatibles']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+  deleted_at datetime
+}
+
+Table tipo_identificacion_tipo_persona {
+  tipo_identificacion_id uuid [pk]
+  tipo_persona_id uuid [pk]
+}
+
+Table catalogo_items {
+  tipo varchar(20) [not null, note: 'repuesto | mano_de_obra | consumible']
+  codigo_proveedor varchar(50) [note: 'Número de parte o código de operación (no único en la fuente)']
+  descripcion text [not null, note: 'Descripción del ítem, tal como viene de la BD maestra']
+  unidad varchar(10) [not null, note: 'UND | HRS | L']
+  horas numeric(6, 2) [note: 'Solo mano_de_obra con tarifa/hora (nac_ucmp); null si es tarifa fija']
+  categoria_mo varchar(30) [note: 'mecanica | latoneria_y_pintura | electrica — solo tipo=mano_de_obra']
+  precio_unitario numeric(12, 2) [not null, note: 'Precio normalizado. Para MO con horas, snapshot = horas*tarifa al importar']
+  afecta_iva boolean [not null, note: 'Flag Afecta IVA de la BD (normalizado a boolean), default por ítem']
+  precio_invalido boolean [not null, note: 'True si el precio de origen no se pudo parsear — bloquea uso en paquetes']
+  producto_id uuid [note: 'Producto de inventario real vinculado — solo repuesto/consumible']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+  deleted_at datetime
+}
+
+Table clientes {
+  tipo_persona_id uuid [not null, note: 'Natural o Jurídica']
+  tipo_identificacion_id uuid [note: 'CC / CE / NIT — debe ser válido para el tipo_persona (RN-CLI-001). Nullable: registro rápido desde WhatsApp (Fase 2) no lo exige de entrada.']
+  numero_identificacion varchar(50) [note: 'Número de identificación — único junto con tipo_identificacion_id. Nullable: ver datos_completos.']
+  digito_verificacion varchar(5) [note: 'RN-CLI-010: obligatorio solo si tipo_identificacion es NIT. CL012: por ahora solo se exige no vacío, sin cálculo módulo-11 (decisión pendiente con negocio).']
+  razon_social varchar(255) [not null, note: 'Razón social o nombre completo — NO es único (RN-CLI-004)']
+  direccion text [note: 'Dirección completa del cliente. Nullable: ver datos_completos.']
+  departamento_id uuid [note: 'Departamento del cliente. Nullable: ver datos_completos.']
+  ciudad_id uuid [note: 'Ciudad del cliente — debe pertenecer a departamento_id (RN-CLI-005). Nullable: ver datos_completos.']
+  movil_contacto varchar(20) [not null, note: 'Celular de contacto — formato validado en schema']
+  email varchar(255) [note: 'Email del cliente — no es único (RN-CLI-003). Nullable: ver datos_completos.']
+  telefono_fijo varchar(20) [note: 'Teléfono fijo (opcional)']
+  nombre_contacto varchar(255) [note: 'Persona de contacto — solo aplica si tipo_persona es Jurídica']
+  datos_completos boolean [not null, note: 'False si el registro se creó vía registro rápido y falta completarlo']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+  deleted_at datetime
+}
+
+Table paquete_componentes {
+  paquete_id uuid [not null]
+  catalogo_item_id uuid [not null]
+  cantidad numeric(8, 2) [not null, note: 'Litros (aceite), unidades (repuesto) o multiplicador (MO)']
+  precio_override numeric(12, 2) [note: 'Precio unitario manual para esta línea; None = usa el del catálogo']
+  afecta_iva_override boolean [note: 'Fuerza IVA si/no en esta línea; None = usa el default del ítem']
+  obligatorio boolean [not null, note: 'False = componente opcional dentro del paquete']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table vehiculos {
+  cliente_id uuid [not null, note: 'ID del cliente propietario']
+  patente varchar(20) [not null, unique, note: 'Patente o placa del vehículo (RN-VEH-001, RN-VEH-010)']
+  vin varchar(17) [unique, note: 'VIN (Vehicle Identification Number) — único (RN-VEH-002). Nullable: ver datos_completos.']
+  motor varchar(100) [unique, note: 'Número de motor — único (RN-VEH-003). Nullable: ver datos_completos.']
+  marca_id uuid [note: 'Marca del vehículo. Nullable: ver datos_completos.']
+  linea_id uuid [note: 'Línea del vehículo — debe pertenecer a marca_id (RN-VEH-005). Nullable: ver datos_completos.']
+  color_id uuid [note: 'Color del vehículo. Nullable: ver datos_completos.']
+  "año" integer [note: 'Año modelo (AAAA). Nullable: ver datos_completos.']
+  clase_vehiculo_id uuid [note: 'Clase del vehículo. Nullable: ver datos_completos.']
+  tipo_carroceria_id uuid [note: 'Tipo de carrocería. Nullable: ver datos_completos.']
+  combustible_id uuid [note: 'Tipo de combustible. Nullable: ver datos_completos.']
+  transmision_id uuid [note: 'Tipo de transmisión (opcional)']
+  cilindrada varchar(20) [note: 'Cilindrada del motor']
+  kilometraje integer [note: 'Kilometraje actual del vehículo']
+  fecha_ultimo_servicio date [note: 'Fecha del último servicio realizado']
+  proximo_servicio_km integer [note: 'Kilometraje para próximo servicio']
+  observaciones text [note: 'Observaciones especiales del vehículo']
+  estado varchar(20) [not null, note: 'Estado del vehículo — \'activo\' al crear (RN-VEH-004)']
+  datos_completos boolean [not null, note: 'False si el registro se creó vía registro rápido y falta completarlo']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+  deleted_at datetime
+}
+
+Table citas {
+  cliente_id uuid [not null, note: 'Cliente que solicita la cita']
+  vehiculo_id uuid [not null, note: 'Vehículo para el servicio']
+  servicio_id uuid [not null, note: 'Servicio solicitado']
+  tecnico_id uuid [note: 'Técnico asignado (opcional hasta confirmar)']
+  fecha_hora datetime [not null, note: 'Fecha y hora programada de la cita']
+  duracion_estimada_horas float [not null, note: 'Duración estimada en horas']
+  estado varchar(20) [not null, note: 'Estado: agendada, confirmada, en_proceso, completada, cancelada, no_show, reprogramada']
+  motivo_consulta text [note: 'Motivo o síntomas reportados por el cliente']
+  notas_especiales text [note: 'Notas especiales para la cita']
+  confirmada_cliente boolean [not null, note: 'Cliente confirmó asistencia']
+  fecha_confirmacion datetime [note: 'Cuándo se confirmó la cita']
+  recordatorio_enviado boolean [not null, note: 'Se envió recordatorio al cliente']
+  fecha_recordatorio datetime [note: 'Cuándo se envió el recordatorio']
+  motivo_cancelacion text [note: 'Motivo de cancelación si aplica']
+  cancelada_por varchar(20) [note: 'Quién canceló: cliente, taller, sistema']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+  deleted_at datetime
+}
+
+Table vehiculo_fotos {
+  vehiculo_id uuid [not null, note: 'Vehículo al que pertenece la foto']
+  ruta_archivo varchar(500) [not null, note: 'Ruta relativa dentro de UPLOAD_DIR']
+  orden integer [not null, note: 'Posición de la foto (0-5) para mostrarlas en orden de carga']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table vehiculo_tercero_relacion {
+  vehiculo_id uuid [not null, note: 'Vehículo relacionado']
+  tercero_id uuid [not null, note: 'Tercero relacionado']
+  tipo_relacion_id uuid [not null, note: 'Tipo de relación del tercero con el vehículo']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table ordenes_trabajo {
+  numero_orden varchar(20) [not null, unique, note: 'Número único de orden de trabajo']
+  cliente_id uuid [not null, note: 'Cliente propietario del vehículo']
+  vehiculo_id uuid [not null, note: 'Vehículo a reparar']
+  tecnico_id uuid [note: 'Técnico principal asignado']
+  cita_id uuid [note: 'Cita que originó esta orden (opcional)']
+  jefe_taller_id uuid [note: 'Jefe de taller responsable de la orden']
+  asesor_posventa_id uuid [not null, note: 'Asesor de posventa que atiende la recepción (RN-REC)']
+  motivo_excepcion_km text [note: 'RN-REC-016: obligatorio solo si no se pudo leer el odómetro']
+  fecha_vencimiento_soat datetime [not null, note: 'Fecha de vencimiento del SOAT al momento de la recepción']
+  fecha_vencimiento_tecnomecanica datetime [not null, note: 'Fecha de vencimiento de la tecnomecánica al momento de la recepción']
+  fecha_matricula datetime [note: 'RN-REC-012: fecha de matrícula del vehículo (opcional)']
+  tipo_ingreso varchar(20) [not null, note: 'mantenimiento | aseguradora | retoma — decide si aplica aseguradora/terceros']
+  subtipo_mantenimiento varchar(30) [note: 'preventivo | correctivo | lamina_pintura — solo si tipo_ingreso=\'mantenimiento\'']
+  aseguradora_id uuid [note: 'Aseguradora asociada — solo si tipo_ingreso=\'aseguradora\'']
+  perito_id uuid [note: 'Perito de la aseguradora asignado — solo si tipo_ingreso=\'aseguradora\'']
+  requiere_prueba_ruta boolean [not null, note: 'M2: Jefe taller decide si necesita prueba de ruta antes del diagnóstico']
+  bloqueo_trabajo boolean [not null, note: 'M7: True cuando hay incidencia activa — congela movimientos físicos']
+  presupuesto_consolidado boolean [not null, note: 'M3: presupuesto (mano de obra + repuestos) listo para presentar al cliente']
+  estado varchar(40) [not null, note: 'Estados oficiales CTI (seccion 6): abierta → en_diagnostico → pendiente_aprobacion → (aprobada | rechazada) → en_reparacion → (pendiente_repuestos | control_calidad) → lista_entrega → entregada → cerrada; cancelada es terminal alcanzable desde abierta']
+  fecha_inicio datetime [note: 'Cuándo se inició el trabajo']
+  fecha_completada datetime [note: 'Cuándo se completó el trabajo']
+  fecha_entrega datetime [note: 'Cuándo se entregó el vehículo']
+  kilometraje_ingreso integer [note: 'Kilometraje al ingresar el vehículo']
+  kilometraje_salida integer [note: 'Kilometraje al entregar el vehículo']
+  motivo_ingreso text [not null, note: 'Motivo reportado por el cliente']
+  diagnostico_inicial text [note: 'Diagnóstico inicial del técnico']
+  diagnostico_final text [note: 'Diagnóstico final después del servicio']
+  requiere_autorizacion boolean [not null, note: 'Si requiere autorización del cliente']
+  autorizada_cliente boolean [not null, note: 'Cliente autorizó el trabajo']
+  fecha_autorizacion datetime [note: 'Cuándo autorizó el cliente']
+  total_mano_obra numeric(10, 2) [not null, note: 'Total de mano de obra']
+  total_repuestos numeric(10, 2) [not null, note: 'Total de repuestos y productos']
+  total_impuestos numeric(10, 2) [not null, note: 'Total de impuestos']
+  total_descuentos numeric(10, 2) [not null, note: 'Total de descuentos aplicados']
+  observaciones_tecnico text [note: 'Observaciones del técnico durante el trabajo']
+  recomendaciones text [note: 'Recomendaciones para el cliente']
+  observaciones_entrega text [note: 'Observaciones al entregar el vehículo']
+  revision_calidad boolean [not null, note: 'Pasó revisión de calidad']
+  revisado_por varchar(100) [note: 'Quién hizo la revisión de calidad']
+  garantia_dias integer [note: 'Días de garantía del trabajo']
+  garantia_km integer [note: 'Kilómetros de garantía del trabajo']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+  deleted_at datetime
+}
+
+Table constancia_reparacion {
+  orden_id uuid [not null, unique, note: 'Orden de trabajo — una constancia por orden']
+  persona_autorizada_retiro varchar(150)
+  direccion_autorizada_retiro varchar(200)
+  telefono_autorizada_retiro varchar(30)
+  inspeccion_5000 boolean
+  inspeccion_10000 boolean
+  inspeccion_15000 boolean
+  entrega_repuestos boolean [note: 'Si se entregaron al cliente las piezas reemplazadas']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table control_calidad {
+  orden_id uuid [not null, unique, note: 'Orden de trabajo — un control de calidad por orden']
+  numero_incidentes_reportados integer
+  numero_incidentes_resueltos integer
+  requiere_retrabajo boolean
+  trabajos_pendientes_inmediato text
+  trabajos_pendientes_de_ser_posible text
+  trabajos_pendientes_a_prever text
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table documento_firmas {
+  orden_id uuid [not null, note: 'Orden de trabajo a la que pertenece esta firma']
+  tipo_documento varchar(30) [not null, note: 'sintomas_solicitud | cotizacion']
+  referencia_id uuid [note: 'PaqueteAplicado.id cuando tipo_documento=\'paquete_reparacion\'; NULL en los demás']
+  rol_firmante varchar(20) [not null, note: 'asesor | cliente | jefe_taller']
+  nombre_firmante varchar(150) [note: 'Nombre de quien firmó, texto libre (opcional)']
+  numero_identificacion varchar(30) [note: 'C.C. de quien firmó (opcional)']
+  ruta_archivo varchar(500) [not null, note: 'Ruta relativa dentro de UPLOAD_DIR al PNG de la firma']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table inventario_recepcion {
+  orden_id uuid [not null, unique, note: 'Orden de trabajo (Llave ID) — un inventario por orden']
+  nivel_combustible integer [note: 'Nivel de combustible en porcentaje (0-100)']
+  rayones text [note: 'Descripción de rayones existentes al ingresar']
+  abolladuras text [note: 'Descripción de abolladuras existentes al ingresar']
+  vidrios text [note: 'Estado de vidrios (rajados, opacos, etc.)']
+  llantas text [note: 'Estado de llantas al ingreso']
+  accesorios text [note: 'Lista de accesorios presentes: radio, gato, llanta de repuesto, etc. (legado, texto libre)']
+  encendedor boolean
+  cenicero boolean
+  radio boolean
+  parlantes boolean
+  documentos boolean
+  copas boolean
+  espejos boolean
+  gato boolean
+  herramientas boolean
+  tapetes boolean
+  extintor boolean
+  llanta_repuesto boolean
+  manuales boolean
+  llavero_llaves boolean
+  tapacombustible boolean
+  exploradoras boolean
+  reloj boolean
+  botiquin boolean
+  llave_pernos boolean
+  plumillas boolean
+  triangulos boolean
+  antena boolean
+  porcentaje_desgaste_llantas integer [note: '% de desgaste de llantas reportado en el inventario (0-100)']
+  observaciones_generales text [note: 'Observaciones adicionales del estado físico al recibir']
+  recibido_por varchar(100) [note: 'Nombre del asesor que realizó el inventario de recepción']
+  video_ruta varchar(500) [note: 'Ruta relativa (bajo UPLOAD_DIR) del video de recepción (máx. 100MB)']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table mano_obra_cotizada {
+  orden_id uuid [not null, note: 'Orden de trabajo (Llave ID) a la que pertenece esta mano de obra']
+  operacion_id uuid [note: 'Operación del tempario usada como referencia (opcional)']
+  descripcion text [note: 'Descripción libre de la operación cuando no viene del tempario']
+  valor_sugerido numeric(10, 2) [note: 'Valor sugerido por el tempario al momento de cotizar']
+  valor_final_aplicado numeric(10, 2) [not null, note: 'Valor final que el jefe de taller decide aplicar (editable)']
+  tiempo_horas numeric(4, 2) [note: 'Tiempo en horas asociado a esta mano de obra']
+  cotizado_por varchar(100) [note: 'Nombre del jefe de taller que realizó el costeo']
+  aprobado_cliente boolean [note: 'None=pendiente, True=aprobado, False=rechazado por el cliente']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table orden_productos {
+  orden_id uuid [not null, note: 'Orden de trabajo padre']
+  producto_id uuid [not null, note: 'Producto utilizado']
+  cantidad numeric(8, 2) [not null, note: 'Cantidad del producto utilizada']
+  precio_unitario numeric(10, 2) [not null, note: 'Precio unitario al momento de la orden']
+  costo_unitario numeric(10, 2) [note: 'Costo unitario para cálculo de margen']
+  descuento_porcentaje numeric(5, 2) [not null, note: 'Descuento aplicado en porcentaje']
+  reservado boolean [not null, note: 'Producto reservado del inventario']
+  despachado boolean [not null, note: 'Producto despachado del inventario']
+  aprobado_cliente boolean [note: 'None=pendiente, True=aprobado, False=rechazado por el cliente']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table orden_servicios {
+  orden_id uuid [not null, note: 'Orden de trabajo padre']
+  servicio_id uuid [not null, note: 'Servicio realizado']
+  cantidad numeric(8, 2) [not null, note: 'Cantidad (usualmente 1, pero puede ser horas)']
+  precio_unitario numeric(10, 2) [not null, note: 'Precio unitario del servicio al momento de la orden']
+  descuento_porcentaje numeric(5, 2) [not null, note: 'Descuento aplicado en porcentaje']
+  tiempo_estimado numeric(4, 2) [note: 'Tiempo estimado en horas']
+  tiempo_real numeric(4, 2) [note: 'Tiempo real empleado en horas']
+  estado varchar(20) [not null, note: 'Estado: pendiente, en_proceso, completado']
+  aprobado_cliente boolean [note: 'None=pendiente, True=aprobado, False=rechazado por el cliente']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table paquetes_aplicados {
+  orden_id uuid [not null]
+  paquete_id uuid
+  paquete_nombre varchar(150) [not null, note: 'Snapshot de PaqueteServicio.nombre al aplicar']
+  paquete_codigo varchar(30) [not null, note: 'Snapshot de PaqueteServicio.codigo al aplicar']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table pruebas_ruta {
+  orden_id uuid [not null, note: 'Orden de trabajo (Llave ID) a la que pertenece esta prueba']
+  fecha_hora_inicial datetime [note: 'Inicio de la prueba de ruta']
+  fecha_hora_final datetime [note: 'Fin de la prueba de ruta']
+  km_inicial integer
+  km_final integer
+  combustible_inicial integer [note: '% de combustible al iniciar (0-100)']
+  combustible_final integer [note: '% de combustible al finalizar (0-100)']
+  realizado_por varchar(100) [note: 'Nombre de quien realizó la prueba']
+  terreno varchar(100) [note: 'Tipo de terreno recorrido (urbano, carretera, etc.)']
+  en_presencia_cliente boolean
+  nombre_acompanante varchar(150)
+  observaciones text [note: 'Observaciones técnicas de la prueba (texto libre, varias líneas)']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table sintomas_solicitudes {
+  orden_id uuid [not null, note: 'Orden de trabajo (Llave ID) a la que pertenece este síntoma']
+  descripcion_problema text [not null, note: 'Síntoma o solicitud tal como lo reporta el cliente']
+  tipo_registro varchar(30) [not null, note: 'sintoma | operacion_solicitada']
+  origen varchar(20) [not null, note: 'recepcion | inspeccion — RN-INS-002/003/004']
+  categoria varchar(50) [note: 'Categoría: mecanica, electrica, latoneria, mantenimiento, otro']
+  estado varchar(20) [not null, note: 'Estado: reportado, verificado, descartado']
+  notas_tecnico text [note: 'Notas del técnico sobre este síntoma específico']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table tokens_acceso_cliente {
+  token varchar(64) [not null, unique, note: 'Secreto de acceso — generado con secrets.token_urlsafe, no es el id']
+  orden_id uuid [not null, note: 'Orden de trabajo (cotización) a la que da acceso este token']
+  fecha_expiracion datetime [not null, note: 'Después de esta fecha el token deja de ser válido']
+  fecha_confirmacion datetime [note: 'Cuándo el cliente envió sus aprobaciones — None si aún no respondió']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table control_calidad_items {
+  control_calidad_id uuid [not null]
+  grupo varchar(20) [not null, note: 'instrumentos | luces | puertas | prueba_ruta']
+  item varchar(50) [not null, note: 'Clave canónica del ítem — ver ITEMS_CONTROL_CALIDAD']
+  resultado varchar(3) [note: 'ok | mal — None si no se revisó']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table inventario_danos {
+  inventario_id uuid [not null, note: 'Inventario de recepción al que pertenece este daño']
+  zona varchar(20) [not null, note: 'izquierda | superior | derecha | trasera | frontal']
+  codigo varchar(1) [not null, note: 'R=Rayado S=Sumido C=Corroído M=Manchado D=Descolorido P=Partido']
+  descripcion text [note: 'Detalle libre de qué/dónde exactamente (opcional)']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table inventario_fotos_generales {
+  inventario_id uuid [not null, note: 'Inventario de recepción al que pertenece esta foto']
+  ruta_archivo varchar(500) [not null, note: 'Ruta relativa (bajo UPLOAD_DIR) del archivo de foto']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table inventario_zonas {
+  inventario_id uuid [not null, note: 'Inventario de recepción al que pertenece esta zona']
+  zona varchar(20) [not null, note: 'izquierda | superior | derecha | trasera | frontal']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table paquete_aplicado_items {
+  paquete_aplicado_id uuid [not null]
+  catalogo_item_id uuid
+  codigo varchar(50) [note: 'Snapshot de CatalogoItem.codigo_proveedor']
+  descripcion text [not null, note: 'Snapshot de CatalogoItem.descripcion']
+  tipo_formato varchar(20) [not null, note: 'referencia (repuesto/consumible) | operacion (mano_de_obra)']
+  completado boolean [not null, note: 'Casilla OK marcada por el técnico']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+Table inventario_zona_fotos {
+  inventario_zona_id uuid [not null, note: 'Zona a la que pertenece esta foto']
+  ruta_archivo varchar(500) [not null, note: 'Ruta relativa (bajo UPLOAD_DIR) del archivo de foto']
+  id uuid [pk]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+}
+
+// ── Relaciones ───────────────────────────────────────────────────────
+
+Ref: ciudades.departamento_id > departamentos.id [delete: cascade]
+Ref: empleados.usuario_id > usuarios.id [delete: set null]
+Ref: empleados.seniority_id > seniority.id [delete: set null]
+Ref: lineas.marca_id > marcas.id [delete: cascade]
+Ref: paquete_modelo_aplicable.paquete_id > paquetes_servicio.id [delete: cascade]
+Ref: paquete_modelo_aplicable.vehiculo_modelo_id > vehiculo_modelos_paquete.id [delete: cascade]
+Ref: peritos.aseguradora_id > aseguradoras.id [delete: cascade]
+Ref: productos.linea_producto_id > lineas_producto.id [delete: restrict]
+Ref: productos.tipo_producto_id > tipos_producto.id [delete: restrict]
+Ref: productos.unidad_medida_id > unidades_medida.id [delete: restrict]
+Ref: productos.categoria_id > categorias_producto.id [delete: restrict]
+Ref: productos.marca_id > marcas_producto.id [delete: restrict]
+Ref: tipo_identificacion_tipo_persona.tipo_identificacion_id > tipos_identificacion.id [delete: cascade]
+Ref: tipo_identificacion_tipo_persona.tipo_persona_id > tipos_persona.id [delete: cascade]
+Ref: catalogo_items.producto_id > productos.id [delete: set null]
+Ref: clientes.tipo_persona_id > tipos_persona.id [delete: restrict]
+Ref: clientes.tipo_identificacion_id > tipos_identificacion.id [delete: restrict]
+Ref: clientes.departamento_id > departamentos.id [delete: restrict]
+Ref: clientes.ciudad_id > ciudades.id [delete: restrict]
+Ref: paquete_componentes.paquete_id > paquetes_servicio.id [delete: cascade]
+Ref: paquete_componentes.catalogo_item_id > catalogo_items.id [delete: restrict]
+Ref: vehiculos.cliente_id > clientes.id [delete: cascade]
+Ref: vehiculos.marca_id > marcas.id [delete: restrict]
+Ref: vehiculos.linea_id > lineas.id [delete: restrict]
+Ref: vehiculos.color_id > colores.id [delete: restrict]
+Ref: vehiculos.clase_vehiculo_id > clases_vehiculo.id [delete: restrict]
+Ref: vehiculos.tipo_carroceria_id > tipos_carroceria.id [delete: restrict]
+Ref: vehiculos.combustible_id > combustibles.id [delete: restrict]
+Ref: vehiculos.transmision_id > transmisiones.id [delete: set null]
+Ref: citas.cliente_id > clientes.id [delete: cascade]
+Ref: citas.vehiculo_id > vehiculos.id [delete: cascade]
+Ref: citas.servicio_id > servicios.id [delete: cascade]
+Ref: citas.tecnico_id > empleados.id [delete: set null]
+Ref: vehiculo_fotos.vehiculo_id > vehiculos.id [delete: cascade]
+Ref: vehiculo_tercero_relacion.vehiculo_id > vehiculos.id [delete: cascade]
+Ref: vehiculo_tercero_relacion.tercero_id > terceros.id [delete: cascade]
+Ref: vehiculo_tercero_relacion.tipo_relacion_id > tipos_relacion.id [delete: restrict]
+Ref: ordenes_trabajo.cliente_id > clientes.id [delete: cascade]
+Ref: ordenes_trabajo.vehiculo_id > vehiculos.id [delete: cascade]
+Ref: ordenes_trabajo.tecnico_id > empleados.id [delete: set null]
+Ref: ordenes_trabajo.cita_id > citas.id [delete: set null]
+Ref: ordenes_trabajo.jefe_taller_id > empleados.id [delete: set null]
+Ref: ordenes_trabajo.asesor_posventa_id > empleados.id [delete: restrict]
+Ref: ordenes_trabajo.aseguradora_id > aseguradoras.id [delete: set null]
+Ref: ordenes_trabajo.perito_id > peritos.id [delete: set null]
+Ref: constancia_reparacion.orden_id > ordenes_trabajo.id [delete: cascade]
+Ref: control_calidad.orden_id > ordenes_trabajo.id [delete: cascade]
+Ref: documento_firmas.orden_id > ordenes_trabajo.id [delete: cascade]
+Ref: inventario_recepcion.orden_id > ordenes_trabajo.id [delete: cascade]
+Ref: mano_obra_cotizada.orden_id > ordenes_trabajo.id [delete: cascade]
+Ref: mano_obra_cotizada.operacion_id > catalogo_tempario.id [delete: set null]
+Ref: orden_productos.orden_id > ordenes_trabajo.id [delete: cascade]
+Ref: orden_productos.producto_id > productos.id [delete: cascade]
+Ref: orden_servicios.orden_id > ordenes_trabajo.id [delete: cascade]
+Ref: orden_servicios.servicio_id > servicios.id [delete: cascade]
+Ref: paquetes_aplicados.orden_id > ordenes_trabajo.id [delete: cascade]
+Ref: paquetes_aplicados.paquete_id > paquetes_servicio.id [delete: set null]
+Ref: pruebas_ruta.orden_id > ordenes_trabajo.id [delete: cascade]
+Ref: sintomas_solicitudes.orden_id > ordenes_trabajo.id [delete: cascade]
+Ref: tokens_acceso_cliente.orden_id > ordenes_trabajo.id [delete: cascade]
+Ref: control_calidad_items.control_calidad_id > control_calidad.id [delete: cascade]
+Ref: inventario_danos.inventario_id > inventario_recepcion.id [delete: cascade]
+Ref: inventario_fotos_generales.inventario_id > inventario_recepcion.id [delete: cascade]
+Ref: inventario_zonas.inventario_id > inventario_recepcion.id [delete: cascade]
+Ref: paquete_aplicado_items.paquete_aplicado_id > paquetes_aplicados.id [delete: cascade]
+Ref: paquete_aplicado_items.catalogo_item_id > catalogo_items.id [delete: set null]
+Ref: inventario_zona_fotos.inventario_zona_id > inventario_zonas.id [delete: cascade]

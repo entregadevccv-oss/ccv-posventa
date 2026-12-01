@@ -1,0 +1,92 @@
+[project]
+name = "pit-stop-ia"
+version = "0.1.0"
+description = "Sistema de gestión inteligente para talleres automotrices"
+requires-python = ">=3.11"
+authors = [
+    {name = "Leonardo Ura", email = "leo@fenovaconsulting.com"}
+]
+
+# WHY: Dependencias en pyproject.toml + requirements.txt pineado en producción
+# requirements.txt = versiones exactas para reproducibilidad
+# pyproject.toml = rangos para desarrollo
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.30.0",
+    "sqlalchemy[asyncio]>=2.0.30",
+    "asyncpg>=0.29.0",
+    "psycopg2-binary>=2.9.9",
+    "alembic>=1.13.0",
+    "pydantic>=2.7.0",
+    "pydantic-settings>=2.3.0",
+    "python-jose[cryptography]>=3.3.0",
+    "passlib[bcrypt]>=1.7.4",
+    "httpx>=0.27.0",
+    "python-dotenv>=1.0.0",
+    "email-validator>=2.3.0",
+    "python-multipart>=0.0.32",
+    # WHY: cargador/normalizador del catalogo de Paquetes de Servicio lee
+    # las hojas REPUESTOS/MANO DE OBRA desde .xlsx (docs/INSTRUCCION_MODULO_PAQUETES_SERVICIO.md)
+    "openpyxl>=3.1.0",
+    # WHY: expedicion de formatos CCV (docs/FORMATOS_CCV_Yas_16072026) -
+    # generar PDF desde templates Jinja2. Puro Python, sin deps nativas
+    # (Cairo/Pango) a diferencia de WeasyPrint, mas viable en Windows dev.
+    "xhtml2pdf>=0.2.17",
+    "jinja2>=3.1.0",
+    # WHY: worker de producción (mismo patrón que front360app/front360ccv) —
+    # gunicorn supervisa N workers uvicorn, reinicia los que mueren; uvicorn
+    # solo (sin --workers) no tiene ese supervisor.
+    "gunicorn>=22.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "ruff>=0.4.0",
+    "mypy>=1.8.0",
+    "pytest>=8.0.0",
+    "pytest-cov>=4.0.0",
+    "pytest-asyncio>=0.23.0",
+    "aiosqlite>=0.20.0",
+    "httpx>=0.27.0",
+]
+
+# ── Ruff (linting + formatting) ───────────────────────────────────────────
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle errors
+    "F",    # pyflakes
+    "I",    # isort
+    "N",    # pep8-naming
+    "UP",   # pyupgrade
+    "B",    # flake8-bugbear
+    "SIM",  # flake8-simplify
+]
+ignore = [
+    "E501",  # line too long (ruff format lo maneja)
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["src"]
+
+# ── Mypy (type checking) ──────────────────────────────────────────────────
+[tool.mypy]
+python_version = "3.11"
+strict = false
+warn_return_any = true
+warn_unused_configs = true
+ignore_missing_imports = true
+
+# ── Pytest ────────────────────────────────────────────────────────────────
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_functions = ["test_*"]
+addopts = "-v --tb=short"
+markers = [
+    "integration: tests que requieren infraestructura real (DB, APIs)",
+    "slow: tests que tardan más de 5 segundos",
+]

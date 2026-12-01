@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block titulo %}INVENTARIO{% endblock %}
+
+{% block contenido %}
+<table>
+  <tr><td colspan="4" class="titulo-seccion">INFORMACION DEL CLIENTE</td></tr>
+  <tr>
+    <td style="width:40%"><span class="label">NOMBRE</span><br><span class="valor">{{ orden.cliente.razon_social }}</span></td>
+    <td style="width:20%"><span class="label">C.C. / NIT</span><br><span class="valor">{{ orden.cliente.numero_identificacion or '' }}</span></td>
+    <td style="width:20%"><span class="label">TEL</span><br><span class="valor">{{ orden.cliente.telefono or '' }}</span></td>
+    <td style="width:20%"><span class="label">FECHA DE INGRESO</span><br><span class="valor">{{ orden.created_at.strftime('%d/%m/%Y') if orden.created_at else '' }}</span></td>
+  </tr>
+  <tr>
+    <td colspan="4"><span class="label">DIRECCION</span><br><span class="valor">{{ orden.cliente.direccion or '' }}</span></td>
+  </tr>
+</table>
+
+<table style="margin-top: 6px;">
+  <tr><td colspan="4" class="titulo-seccion">INFORMACION DEL VEHICULO</td></tr>
+  <tr>
+    <td style="width:25%"><span class="label">PLACA</span><br><span class="valor">{{ orden.vehiculo.patente }}</span></td>
+    <td style="width:25%"><span class="label">VIN / SERIE</span><br><span class="valor">{{ orden.vehiculo.vin or '' }}</span></td>
+    <td style="width:25%"><span class="label">MOTOR</span><br><span class="valor">{{ orden.vehiculo.motor or '' }}</span></td>
+    <td style="width:25%"><span class="label">KM</span><br><span class="valor">{{ orden.vehiculo.kilometraje or '' }}</span></td>
+  </tr>
+  <tr>
+    <td><span class="label">MARCA</span><br><span class="valor">{{ orden.vehiculo.marca.nombre if orden.vehiculo.marca else '' }}</span></td>
+    <td><span class="label">LINEA / MODELO</span><br><span class="valor">{{ orden.vehiculo.linea.nombre if orden.vehiculo.linea else '' }}</span></td>
+    <td><span class="label">AÑO MODELO</span><br><span class="valor">{{ orden.vehiculo.año or '' }}</span></td>
+    <td><span class="label">COLOR</span><br><span class="valor">{{ orden.vehiculo.color.nombre if orden.vehiculo.color else '' }}</span></td>
+  </tr>
+</table>
+
+<table style="margin-top: 6px;">
+  <tr><td colspan="4" class="titulo-seccion">INVENTARIO — ACCESORIOS PRESENTES</td></tr>
+  {% for fila in accesorios_filas %}
+  <tr>
+    {% for label, valor in fila %}
+    <td style="width:25%">{{ label }}: <b>{{ 'SI' if valor is sameas true else ('NO' if valor is sameas false else '—') }}</b></td>
+    {% endfor %}
+  </tr>
+  {% endfor %}
+  <tr>
+    <td colspan="2"><span class="label">NIVEL DE COMBUSTIBLE</span><br><span class="valor">{{ inventario.nivel_combustible ~ '%' if inventario.nivel_combustible is not none else '—' }}</span></td>
+    <td colspan="2"><span class="label">ESTADO LLANTAS (% DESGASTE)</span><br><span class="valor">{{ inventario.porcentaje_desgaste_llantas ~ '%' if inventario.porcentaje_desgaste_llantas is not none else '—' }}</span></td>
+  </tr>
+</table>
+
+<table style="margin-top: 6px;">
+  <tr><td colspan="3" class="titulo-seccion">ESTADO EXTERIOR — DIAGRAMA DE DAÑOS POR ZONA</td></tr>
+  <tr>
+    <td style="width:20%"><span class="label">ZONA</span></td>
+    <td style="width:15%"><span class="label">CODIGO</span></td>
+    <td style="width:65%"><span class="label">DESCRIPCION</span></td>
+  </tr>
+  {% for d in inventario.danos %}
+  <tr><td>{{ d.zona|upper }}</td><td>{{ d.codigo }}</td><td>{{ d.descripcion or '' }}</td></tr>
+  {% else %}
+  <tr><td colspan="3">Sin daños registrados</td></tr>
+  {% endfor %}
+  <tr><td colspan="3" class="texto-legal">
+    R=Rayado &nbsp; S=Sumido &nbsp; C=Corroído &nbsp; M=Manchado &nbsp; D=Descolorido &nbsp; P=Partido
+  </td></tr>
+</table>
+
+{% if inventario.observaciones_generales %}
+<table style="margin-top: 6px;">
+  <tr><td class="titulo-seccion">OBSERVACIONES</td></tr>
+  <tr><td>{{ inventario.observaciones_generales }}</td></tr>
+</table>
+{% endif %}
+
+<table style="margin-top: 6px;">
+  <tr><td class="texto-legal">
+    Autorizo al taller a la realización del diagnóstico y las operaciones necesarias para el
+    mismo. Declaro haber sido informado sobre la política de tratamiento de datos personales de
+    {{ config.nombre_empresa }} y autorizo su uso para los fines relacionados con este servicio.
+  </td></tr>
+</table>
+
+<table style="margin-top: 10px;">
+  <tr>
+    <td style="width:50%" class="firma-bloque">
+      {% if firma_asesor %}<img class="firma-imagen" src="{{ firma_asesor }}">{% endif %}
+      <div class="firma-linea"></div>
+      FIRMA ASESOR DE SERVICIO
+    </td>
+    <td style="width:50%" class="firma-bloque">
+      {% if firma_cliente %}<img class="firma-imagen" src="{{ firma_cliente }}">{% endif %}
+      <div class="firma-linea"></div>
+      FIRMA CLIENTE
+    </td>
+  </tr>
+</table>
+{% endblock %}

@@ -1,0 +1,71 @@
+
+# ── Secrets ───────────────────────────────────────────────────────────────
+.env
+.env.local
+.env.*.local
+.env.prod
+.env.staging
+*.pem
+*.key
+certs/
+
+# ── Build del frontend copiado al contenedor (ver Dockerfile) ──────────────
+/static/
+
+# ── Bases de datos locales ─────────────────────────────────────────────────
+*.db
+*.sqlite
+*.sqlite3
+
+# ── Python ────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+ENV/
+env/
+*.egg-info/
+dist/
+build/
+.eggs/
+pip-wheel-metadata/
+*.egg
+
+# ── Tests y cobertura ─────────────────────────────────────────────────────
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+coverage.xml
+*.cover
+
+# ── Linting ───────────────────────────────────────────────────────────────
+.ruff_cache/
+.mypy_cache/
+
+# ── Graphify ──────────────────────────────────────────────────────────────
+graphify-out/
+
+# ── IDEs ──────────────────────────────────────────────────────────────────
+.vscode/settings.json
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# ── Archivos subidos (fotos de vehículo, dev local) ────────────────────────
+uploads/
+
+# ── Referencia de diseño con datos reales de terceros (no subir a git) ─────
+docs/FORMATOS_CCV_Yas_16072026/
+
+# ── Logs ──────────────────────────────────────────────────────────────────
+logs/
+*.log
+
+# ── Node (para MCPs) ──────────────────────────────────────────────────────
+node_modules/

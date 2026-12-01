@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block titulo %}PAQUETES DE REPARACION{% endblock %}
+
+{% block contenido %}
+<table>
+  <tr><td colspan="4" class="titulo-seccion">INFORMACION DEL VEHICULO</td></tr>
+  <tr>
+    <td style="width:25%"><span class="label">PLACA</span><br><span class="valor">{{ orden.vehiculo.patente }}</span></td>
+    <td style="width:35%"><span class="label">VIN / SERIE</span><br><span class="valor">{{ orden.vehiculo.vin or '' }}</span></td>
+    <td style="width:25%"><span class="label">MOTOR</span><br><span class="valor">{{ orden.vehiculo.motor or '' }}</span></td>
+    <td style="width:15%"><span class="label">KM</span><br><span class="valor">{{ orden.vehiculo.kilometraje or '' }}</span></td>
+  </tr>
+  <tr>
+    <td><span class="label">MARCA</span><br><span class="valor">{{ orden.vehiculo.marca.nombre if orden.vehiculo.marca else '' }}</span></td>
+    <td colspan="2"><span class="label">LINEA / MODELO</span><br><span class="valor">{{ orden.vehiculo.linea.nombre if orden.vehiculo.linea else '' }}</span></td>
+    <td><span class="label">AÑO MODELO</span><br><span class="valor">{{ orden.vehiculo.año or '' }}</span></td>
+  </tr>
+  <tr>
+    <td colspan="4"><span class="label">TECNICO</span><br><span class="valor">{{ orden.tecnico_asignado.nombre_completo if orden.tecnico_asignado else 'Sin asignar' }}</span></td>
+  </tr>
+</table>
+
+<table style="margin-top: 6px;">
+  <tr>
+    <td style="width:15%"><span class="label">CODIGO</span></td>
+    <td style="width:55%"><span class="label">DESCRIPCION</span></td>
+    <td style="width:15%"><span class="label">TIPO</span></td>
+    <td style="width:15%"><span class="label">OK</span></td>
+  </tr>
+  <tr><td colspan="4" class="titulo-seccion">PAQUETE : {{ aplicado.paquete_nombre }} [{{ aplicado.paquete_codigo }}]</td></tr>
+  {% for item in aplicado.items %}
+  <tr>
+    <td>{{ item.codigo or '' }}</td>
+    <td>{{ item.descripcion }}</td>
+    <td>{{ 'REFERENCIA' if item.tipo_formato == 'referencia' else 'OPERACION' }}</td>
+    <td style="text-align:center">{{ 'X' if item.completado else '' }}</td>
+  </tr>
+  {% endfor %}
+</table>
+
+<table style="margin-top: 10px;">
+  <tr>
+    <td class="firma-bloque">
+      {% if firma_asesor %}<img class="firma-imagen" src="{{ firma_asesor }}">{% endif %}
+      <div class="firma-linea"></div>
+      FIRMA ASESOR DE SERVICIO
+    </td>
+  </tr>
+</table>
+{% endblock %}

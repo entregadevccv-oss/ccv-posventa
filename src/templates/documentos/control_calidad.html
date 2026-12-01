@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block titulo %}CONTROL DE CALIDAD EN REPARACION{% endblock %}
+
+{% block contenido %}
+<table>
+  <tr><td colspan="4" class="titulo-seccion">INFORMACION DEL VEHICULO</td></tr>
+  <tr>
+    <td style="width:15%"><span class="label">PLACA</span><br><span class="valor">{{ orden.vehiculo.patente }}</span></td>
+    <td style="width:35%"><span class="label">VIN / SERIE</span><br><span class="valor">{{ orden.vehiculo.vin or '' }}</span></td>
+    <td style="width:35%"><span class="label">MOTOR</span><br><span class="valor">{{ orden.vehiculo.motor or '' }}</span></td>
+    <td style="width:15%"><span class="label">KM</span><br><span class="valor">{{ orden.vehiculo.kilometraje or '' }}</span></td>
+  </tr>
+  <tr>
+    <td><span class="label">MARCA</span><br><span class="valor">{{ orden.vehiculo.marca.nombre if orden.vehiculo.marca else '' }}</span></td>
+    <td colspan="2"><span class="label">LINEA / MODELO</span><br><span class="valor">{{ orden.vehiculo.linea.nombre if orden.vehiculo.linea else '' }}</span></td>
+    <td><span class="label">AÑO MODELO</span><br><span class="valor">{{ orden.vehiculo.año or '' }}</span></td>
+  </tr>
+</table>
+
+{% for grupo in grupos %}
+<table style="margin-top: 6px;">
+  <tr><td colspan="2" class="titulo-seccion">{{ grupo.titulo|upper }}</td></tr>
+  {% for label, resultado in grupo.filas %}
+  <tr>
+    <td style="width:75%">{{ label }}</td>
+    <td style="width:25%"><b>{{ 'OK' if resultado == 'ok' else ('MAL' if resultado == 'mal' else '—') }}</b></td>
+  </tr>
+  {% endfor %}
+</table>
+{% endfor %}
+
+<table style="margin-top: 6px;">
+  <tr><td colspan="3" class="titulo-seccion">REPARACIONES REALIZADAS</td></tr>
+  <tr>
+    <td style="width:33%"><span class="label">INCIDENTES REPORTADOS</span><br><span class="valor">{{ control.numero_incidentes_reportados if control.numero_incidentes_reportados is not none else '—' }}</span></td>
+    <td style="width:33%"><span class="label">INCIDENTES RESUELTOS</span><br><span class="valor">{{ control.numero_incidentes_resueltos if control.numero_incidentes_resueltos is not none else '—' }}</span></td>
+    <td style="width:34%"><span class="label">VEHICULO A RETRABAJO</span><br><span class="valor">{{ 'SI' if control.requiere_retrabajo is sameas true else ('NO' if control.requiere_retrabajo is sameas false else '—') }}</span></td>
+  </tr>
+</table>
+
+<table style="margin-top: 6px;">
+  <tr><td colspan="3" class="titulo-seccion">TRABAJOS PENDIENTES A REALIZAR (INFORMAR AL CLIENTE)</td></tr>
+  <tr>
+    <td style="width:33%"><span class="label">INMEDIATO</span><br>{{ control.trabajos_pendientes_inmediato or '—' }}</td>
+    <td style="width:33%"><span class="label">DE SER POSIBLE</span><br>{{ control.trabajos_pendientes_de_ser_posible or '—' }}</td>
+    <td style="width:34%"><span class="label">A PREVER</span><br>{{ control.trabajos_pendientes_a_prever or '—' }}</td>
+  </tr>
+</table>
+
+<table style="margin-top: 10px;">
+  <tr>
+    <td style="width:50%" class="firma-bloque">
+      {% if firma_jefe_taller %}<img class="firma-imagen" src="{{ firma_jefe_taller }}">{% endif %}
+      <div class="firma-linea"></div>
+      FIRMA JEFE DE TALLER
+    </td>
+    <td style="width:50%" class="firma-bloque">
+      {% if firma_asesor %}<img class="firma-imagen" src="{{ firma_asesor }}">{% endif %}
+      <div class="firma-linea"></div>
+      FIRMA ASESOR DE SERVICIO
+    </td>
+  </tr>
+</table>
+{% endblock %}

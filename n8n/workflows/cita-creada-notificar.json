@@ -1,0 +1,92 @@
+{
+  "name": "Cita Creada - Notificar",
+  "nodes": [
+    {
+      "parameters": { "httpMethod": "POST", "path": "cita-creada", "options": {} },
+      "id": "trigger-webhook",
+      "name": "Webhook Cita",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [250, 300],
+      "webhookId": "cita-creada"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://192.168.65.254:8000/api/v1/auth/login",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"username\": \"admin\",\n  \"password\": \"admin123\"\n}",
+        "options": {}
+      },
+      "id": "login",
+      "name": "Login API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=http://192.168.65.254:8000/api/v1/citas/{{ $('Webhook Cita').item.json.body.cita_id }}",
+        "sendHeaders": true,
+        "headerParameters": { "parameters": [{ "name": "Authorization", "value": "=Bearer {{ $('Login API').item.json.data.access_token }}" }] },
+        "options": {}
+      },
+      "id": "get-cita",
+      "name": "Obtener Cita",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [700, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=http://192.168.65.254:8000/api/v1/clientes/{{ $json.data.cliente_id }}",
+        "sendHeaders": true,
+        "headerParameters": { "parameters": [{ "name": "Authorization", "value": "=Bearer {{ $('Login API').item.json.data.access_token }}" }] },
+        "options": {}
+      },
+      "id": "get-cliente",
+      "name": "Obtener Cliente",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [920, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=http://192.168.65.254:8000/api/v1/servicios/{{ $('Obtener Cita').item.json.data.servicio_id }}",
+        "sendHeaders": true,
+        "headerParameters": { "parameters": [{ "name": "Authorization", "value": "=Bearer {{ $('Login API').item.json.data.access_token }}" }] },
+        "options": {}
+      },
+      "id": "get-servicio",
+      "name": "Obtener Servicio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1140, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cita = $items('Obtener Cita')[0].json.data;\nconst cliente = $items('Obtener Cliente')[0].json.data;\nconst servicio = $items('Obtener Servicio')[0].json.data;\n\nconst fecha = cita.fecha_hora.replace('T', ' ').substring(0, 16);\nconst mensaje = `## 📅 Cita Confirmada\\n\\n**Cliente**: ${cliente.razon_social}\\n**Teléfono**: ${cliente.telefono}\\n**Servicio**: ${servicio.nombre}\\n**Fecha**: ${fecha}\\n**Duración**: ${cita.duracion_estimada_horas}h\\n\\nSe notificará al cliente por WhatsApp.`;\n\nreturn [{ json: { content: mensaje } }];"
+      },
+      "id": "build-message",
+      "name": "Construir Mensaje",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1360, 300]
+    }
+  ],
+  "connections": {
+    "Webhook Cita": { "main": [[{ "node": "Login API", "type": "main", "index": 0 }]] },
+    "Login API": { "main": [[{ "node": "Obtener Cita", "type": "main", "index": 0 }]] },
+    "Obtener Cita": { "main": [[{ "node": "Obtener Cliente", "type": "main", "index": 0 }]] },
+    "Obtener Cliente": { "main": [[{ "node": "Obtener Servicio", "type": "main", "index": 0 }]] },
+    "Obtener Servicio": { "main": [[{ "node": "Construir Mensaje", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "versionId": "1",
+  "meta": { "instanceId": "pit-stop-ia-local" }
+}

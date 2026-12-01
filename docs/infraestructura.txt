@@ -1,0 +1,15 @@
+Servicio
+"Hostinger KVM 4 — Plan 12 meses
+(4 vCPU · 16 GB RAM · 200 GB NVMe · Backups incluidos)"
+"Google Workspace Business Starter
+(Gmail corporativo · Sheets · Drive · Calendar · Gemini AI)"
+"Dominio web (.com o equivalente)
+
+
+Servicio	Concepto
+"360dialog — WhatsApp API Plan REGULAR
+(Proveedor oficial Meta en LATAM)"	1ª mensualidad Plan REGULAR (€49)
+"Anthropic API — Claude Sonnet
+(Modelo de IA principal del sistema)"	Crédito inicial $50 USD
+"MiniMax M2.7 — Fallback de Claude
+(Respaldo automático si Claude falla)"	Crédito inicial $5 USD
